@@ -1,0 +1,260 @@
+% Paper PI4 — formato de conferencia IEEE (dos columnas, Times 10 pt).
+% Compilar con XeLaTeX (en Overleaf: Menu > Compiler > XeLaTeX).
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[top=0.75in,bottom=1in,left=0.625in,right=0.625in,columnsep=0.25in]{geometry}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Termes}
+\usepackage{amsmath}
+\usepackage{graphicx,booktabs,array,multirow,tabularx}
+\usepackage[hyphens]{url}
+\usepackage{microtype}
+\usepackage{cite}
+\usepackage{titlesec}
+\usepackage[font=footnotesize,labelsep=period,skip=4pt]{caption}
+\input{guiones.tex} % divisiones silábicas en español
+\renewcommand{\figurename}{Fig.}
+\renewcommand{\tablename}{TABLA}
+\renewcommand{\thetable}{\Roman{table}}
+\DeclareCaptionLabelFormat{tablaieee}{\MakeUppercase{#1}~#2}
+\captionsetup[table]{labelformat=tablaieee,labelsep=newline,justification=centering,textfont=sc,font=footnotesize}
+\captionsetup[figure]{justification=justified,singlelinecheck=true}
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\titleformat{\section}{\centering\normalsize\scshape}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt}{5pt}
+\titleformat{\subsection}{\normalsize\itshape}{\thesubsection.}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt}{3pt}
+\setlength{\parindent}{1em}
+\renewcommand{\refname}{Referencias}
+\makeatletter
+\renewenvironment{thebibliography}[1]{\section*{\refname}\footnotesize\list{\@biblabel{\@arabic\c@enumiv}}{\settowidth\labelwidth{\@biblabel{#1}}\leftmargin\labelwidth\advance\leftmargin\labelsep\itemsep 1pt\usecounter{enumiv}\let\p@enumiv\@empty\renewcommand\theenumiv{\@arabic\c@enumiv}}\sloppy}{\endlist}
+\makeatother
+\pagestyle{empty}
+\begin{document}
+\twocolumn[{%
+\begin{center}
+{\fontsize{22}{26}\selectfont Efecto de los horarios productivos, el orden de producción y las reglas de apagado en el consumo eléctrico simulado de tres pequeñas plantas industriales\par}
+\vspace{14pt}
+\begin{tabular}{c}
+\small Gabriela Gómez Brol\\
+\footnotesize\itshape Facultad de Ingeniería\\
+\footnotesize\itshape Universidad del Istmo\\
+\footnotesize Guatemala, Guatemala\\
+\footnotesize ggomezb@unis.edu.gt\\
+\end{tabular}
+\end{center}
+\vspace{10pt}
+}]
+
+\noindent{\footnotesize\bfseries\textit{Resumen}---Las pequeñas plantas industriales pagan energía eléctrica que no se convierte en producto: máquinas en espera, precalentamientos repetidos y equipos de apoyo que funcionan todo el turno. Se desarrolló un simulador de eventos discretos que programa lotes según el diagrama de procesos de cada planta y calcula, minuto a minuto, la energía de cada máquina. Se simularon una panadería, un taller textil y una carpintería en dos versiones: una teórica, construida solo con fichas técnicas, literatura y estimaciones documentadas, y una mejorada, con cambios de operación propuestos por la autora. Cada versión se corrió durante 50 semanas completas y 50 parciales con la misma demanda. La versión mejorada redujo la energía semanal en 8.2\,\% en la panadería, 36.6\,\% en el taller textil y 6.3\,\% en la carpintería, sin equipo nuevo. El mayor ahorro provino de limitar el horario de los equipos de apoyo y de evitar arranques repetidos del horno. Ordenar cuándo se encienden las máquinas es una medida de bajo costo con un efecto medible y consistente en el consumo eléctrico.\par}
+\vspace{6pt}
+\noindent{\footnotesize\bfseries\textit{Palabras clave}---eficiencia energética, simulación de eventos discretos, programación de la producción, pequeñas y medianas empresas, aire comprimido.\par}
+
+\section{Introducción}
+En una pequeña planta industrial, una parte de la energía eléctrica que se paga cada mes no se convierte en producto. Un horno que se precalienta dos veces en la misma mañana, una cámara de fermentación encendida mientras espera el siguiente carro o un compresor que trabaja durante todo el turno, aunque el aire solo se necesite unas horas, consumen energía sin agregar valor. Estas pérdidas no dependen de la tecnología de las máquinas, sino de cuándo se encienden, cuánto tiempo esperan y en qué orden se fabrican los productos. Por esa razón pueden reducirse sin comprar equipo, siempre que la empresa sepa dónde ocurren y cuánto representan.
+
+La literatura de manufactura ha mostrado que esa energía no productiva es grande. Gutowski, Dahmus y Thiriez observaron que la energía específica de los procesos de manufactura no es constante, porque buena parte de la potencia de una máquina se consume aunque no esté transformando material~\cite{gut}. Mouzon, Yildirim y Twomey mostraron que apagar las máquinas subutilizadas cuando quedarán inactivas durante cierto tiempo produce ahorros importantes~\cite{mou}. Thiede \textit{et al}. concluyeron que la simulación de sistemas de manufactura es una vía prometedora para evaluar la energía junto con los objetivos tradicionales de producción~\cite{thi}. En conjunto, la energía de una planta depende tanto del programa de producción como de las máquinas, y la simulación permite evaluar cambios de programa antes de aplicarlos.
+
+Para las pequeñas y medianas empresas esa evaluación es difícil. La adopción de medidas de eficiencia energética en ellas está frenada por barreras de información, de recursos y de prioridades de gestión~\cite{cag}, y la gestión de la energía es menos frecuente que en la gran industria~\cite{jal}. Una pequeña panadería o un taller de costura rara vez tiene medidores por máquina; dispone de fichas técnicas que informan la potencia nominal, pero casi nunca la potencia en espera, el tiempo de precalentamiento o la fracción de potencia al producir. Un modelo construido con datos públicos debe, por lo tanto, declarar qué parte de sus parámetros es estimada y medir cuánto cambian sus conclusiones cuando esos parámetros cambian.
+
+El problema es especialmente relevante para Guatemala. Las micro, pequeñas y medianas empresas representan 96.3\,\% de las empresas del país y generan cerca del 70\,\% del empleo~\cite{agn}. En América Latina y el Caribe la eficiencia energética ha mejorado desde la década de 1990, pero más lentamente que en otras regiones del mundo, lo que deja una brecha frente a la meta 7.3 de los Objetivos de Desarrollo Sostenible~\cite{cep}. Guatemala adoptó la Política Nacional de Eficiencia Energética 2023--2050, que busca, entre otros fines, aumentar la investigación y los proyectos de eficiencia en los sectores consumidores~\cite{mem}. Sin embargo, la evidencia citada sobre energía en manufactura proviene sobre todo de países industrializados~\cite{gut,mou,thi}, con plantas y tarifas distintas a las de una pequeña empresa guatemalteca.
+
+Las tres actividades estudiadas tienen puntos de consumo conocidos. El horneado representa entre 26\,\% y 78\,\% de la energía de una panadería~\cite{jrc}, y las guías del sector recomiendan que el horno permanezca caliente sin producir el menor tiempo posible~\cite{mas}. En confección, el consumo de las máquinas de coser depende del motor: los servomotores consumen según la velocidad y quedan en espera al detenerse, mientras que los motores de embrague consumen casi toda su potencia mientras están encendidos~\cite{nem}. En los sistemas de aire comprimido, las fugas desperdician a menudo entre 20\,\% y 30\,\% de la producción del compresor, y un sistema bien mantenido las reduce a menos de 10\,\%~\cite{cac}.
+
+El objetivo de este trabajo fue cuantificar, mediante simulación, cuánta energía eléctrica semanal puede ahorrarse en tres pequeñas plantas guatemaltecas ---una panadería, un taller textil y una carpintería--- cambiando solo la forma de operar. Se compararon dos versiones de cada planta con la misma demanda: una teórica, construida únicamente con fichas técnicas, literatura y estimaciones documentadas, y una mejorada, con cambios propuestos por la autora en el horario productivo de las máquinas, el orden de producción, las reglas de apagado y el mantenimiento del aire comprimido. Se planteó como hipótesis que la versión mejorada consumiría menos energía que la teórica en las tres plantas, y que el ahorro sería mayor donde los equipos de apoyo funcionan con independencia de la producción. La Sección~II describe el simulador, las plantas y las mejoras; la Sección~III presenta los resultados; la Sección~IV los discute, y la Sección~V presenta las conclusiones.
+
+\section{Método}
+\subsection{Diseño}
+Se usó un diseño de comparación pareada con dos condiciones (versión teórica y versión mejorada) dentro de cada una de tres plantas. La unidad de análisis fue una semana simulada de lunes a sábado. La variable dependiente principal fue la energía eléctrica semanal del plan de producción, en kilovatios hora (kWh). Las variables secundarias fueron la energía por unidad producida, las horas-máquina encendidas, la utilización (horas produciendo entre horas encendidas), la potencia pico y el costo.
+
+\subsection{Plantas simuladas}
+Se modelaron tres plantas pequeñas representativas, atendidas por la Empresa Eléctrica de Guatemala (EEGSA), cada una con ocho tipos de máquina, tres productos y tres familias de productos (Tabla~\ref{t:plantas}). Cada planta se describió con un diagrama de procesos ordenado (Fig.~\ref{f:proc}): cada producto recorrió solo sus operaciones, con un tiempo por lote tomado de guías de panificación, de minutos estándar de costura publicados y de velocidades de avance indicadas por los fabricantes. Las operaciones manuales ocuparon tiempo, pero no se les asignó consumo.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{fig/fig1.pdf}
+\caption{Diagramas de procesos de las tres plantas. Las cajas grises son operaciones con máquina (en cursiva, la máquina y sus unidades); las blancas, operaciones manuales sin consumo eléctrico modelado.}
+\label{f:proc}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Características de las plantas en la versión teórica}
+\label{t:plantas}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright}p{2.15cm}>{\raggedright}p{1.85cm}>{\raggedright}p{1.85cm}>{\raggedright\arraybackslash}p{1.85cm}@{}}
+\toprule
+ & Panadería & Taller textil & Carpintería\\
+\midrule
+Horario & 04:00--14:00 & 07:00--16:00 & 07:00--15:00\\
+Máquinas (tipos/unid.) & 8/10 & 8/16 & 8/8\\
+Potencia instalada & 65.4 kW & 10.9 kW & 24.3 kW\\
+Productos (lote) & Pan francés (432), croissant (144), pastel (36) & Playera básica (20), estampada (20), polo bordado (10) & Tablero de mesa (2), pata curva (8), puerta de gabinete (6)\\
+Producción media semanal & 11\,879 unidades & 1270 prendas & 178 piezas\\
+Datos de máquina estimados & 90.5\,\% & 83.3\,\% & 95.0\,\%\\
+Tiempos de proceso estimados & 73.7\,\% & 65.4\,\% & 95.7\,\%\\
+Total de datos estimados & 85.2\,\% & 76.5\,\% & 95.2\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cada parámetro se clasificó según su origen: ficha del fabricante, ficha de un distribuidor, literatura técnica o estimación de la autora. Con esa clasificación se calculó el porcentaje de datos estimados de cada planta (Tabla~\ref{t:plantas}). La potencia nominal suele estar publicada; la fracción de potencia al producir, la potencia en espera, el pico de arranque y el precalentamiento casi siempre tuvieron que estimarse.
+
+\subsection{Simulador y modelo de energía}
+La autora desarrolló un simulador de eventos discretos en HTML y JavaScript que se ejecuta en un navegador y permite editar máquinas, diagrama de procesos, productos, horarios y demanda (Fig.~\ref{f:sim}). Cada parámetro muestra una etiqueta con su origen, y una pestaña compara la versión teórica con la mejorada.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.86\textwidth]{fig/fig6.png}
+\caption{Interfaz del simulador desarrollado: selección de planta y de versión (teórica o mejorada), indicadores de la semana, pestañas de trabajo y tabla de parámetros por máquina con la etiqueta de origen de cada dato (F fabricante, D distribuidor, L literatura, E estimado).}
+\label{f:sim}
+\end{figure*}
+
+ Los lotes de cada día se ordenan por familia; cada lote recorre las operaciones de su ruta y cada operación se asigna a la unidad de su máquina que puede comenzar más temprano, aprovechando los huecos libres. Ninguna operación inicia antes de la hora de inicio del horario productivo de su máquina, y el tiempo trabajado después de la hora de fin se registra como fuera de horario. Un cambio de familia agrega de 10 a 20~min con la máquina en espera.
+
+Cada máquina de potencia nominal $P$ pasa por seis estados: apagada; arranque, con pico $kP$ durante $t$~s; precalentamiento, a potencia $P$; produciendo, a $f_cP$, donde $f_c$ es la fracción de potencia al producir; en espera, a la potencia en espera $P_e$; y cambio de familia, también a $P_e$. Entre dos operaciones, la máquina se apaga si el hueco supera la suma de su tiempo para apagar por inactividad y su precalentamiento. Los equipos de apoyo funcionan de forma cíclica las 24~h (refrigeración), de forma cíclica durante su horario (compresor textil) o ligados a otras máquinas, mientras estas están encendidas o solo mientras producen (extractor y colector). La energía semanal es
+\begin{equation}
+E=\sum_{m}\sum_{\tau}P_m(\tau)\,\Delta\tau ,\label{e:E}
+\end{equation}
+donde $P_m(\tau)$ es la potencia de la máquina $m$ en el minuto $\tau$ y $\Delta\tau=1$~min. El costo se calculó con la tarifa no social de EEGSA de agosto a octubre de 2026, Q1.51 por kWh~\cite{bol}.
+
+\subsection{Demanda y plan de producción}
+La demanda se generó para que fuera reproducible y modificable. Para cada producto se definió una demanda base diaria, un coeficiente de variación $c_v$ y un peso por día de la semana. Se generó un historial de ocho semanas con $D=\bar{D}\,w_d\,(1+c_vZ)$, donde $Z$ es normal estándar; el pronóstico fue el promedio móvil de las últimas cuatro semanas~\cite{hyn}, y el plan diario fue el pronóstico repartido por los pesos y redondeado a lotes completos.
+
+\subsection{Versiones teórica y mejorada}
+La versión teórica usó todos los parámetros tal como se obtuvieron, con todas las máquinas disponibles durante el horario de la planta. La versión mejorada aplicó sobre ella las mejoras de la Tabla~\ref{t:mejoras}, todas de operación y sin compra de máquinas. Para el programa de fugas se supuso una reducción prudente de 15\,\% en la potencia media del compresor~\cite{cac}. Otras medidas probadas (lotes más grandes, una cámara adicional y el colector ligado solo a la producción) no redujeron la energía y se excluyeron.
+
+\begin{table}[t]
+\caption{Mejoras de la versión mejorada}
+\label{t:mejoras}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright}p{0.55cm}>{\raggedright}p{2.6cm}>{\raggedright\arraybackslash}p{4.8cm}@{}}
+\toprule
+ & Mejora & Cambio en el modelo\\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Panadería}}\\
+M1 & Hojaldre primero & Orden: hojaldre, pan, pastelería\\
+M2 & Horno desde las 06:00 & Inicio del horario del horno: 04:00 $\rightarrow$ 06:00\\
+M3 & Extractor con el horneado & Ligado a la producción del horno, no a su encendido\\
+\multicolumn{3}{@{}l}{\textit{Taller textil}}\\
+M1 & Compresor en bloque & Horario 07:00--16:00 $\rightarrow$ 12:00--15:00\\
+M2 & Programa de fugas & Fracción de potencia del compresor $\times$0.85\\
+M3 & Plancha y prensa & Plancha desde las 12:00; ambas se apagan tras 10~min sin uso (antes 30)\\
+M4 & Máquinas de coser & Apagar tras 15~min sin uso (antes 60)\\
+\multicolumn{3}{@{}l}{\textit{Carpintería}}\\
+M1 & Apagar máquinas & Apagar tras 3~min sin uso (antes 10)\\
+M2 & Silla primero & Orden: silla, mesa, gabinete\\
+M3 & Programa de fugas & Fracción de potencia del compresor $\times$0.85\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Corridas y análisis}
+Para cada planta y versión se ejecutaron 50 corridas completas y 50 parciales (600 semanas en total). La corrida $i$ usó la semilla $2026+7919i$ en ambas versiones, de modo que las dos enfrentaron la misma demanda y el mismo plan; esta técnica de números aleatorios comunes reduce la variación de la diferencia entre alternativas~\cite{law}. En las corridas parciales se ocultaron los parámetros estimados de la versión teórica y se reemplazaron por valores típicos de la categoría de cada máquina; sobre esa planta se aplicaron las mismas mejoras, para medir cuánto depende el ahorro de los datos estimados.
+
+En cada par de semanas se calculó el ahorro
+\begin{equation}
+A=\frac{E_{\mathrm{teo}}-E_{\mathrm{mej}}}{E_{\mathrm{teo}}}\times 100\,\% ,\label{e:A}
+\end{equation}
+donde $E_{\mathrm{teo}}$ y $E_{\mathrm{mej}}$ son la energía semanal de cada versión según~\eqref{e:E}. La diferencia media se evaluó con una prueba $t$ para muestras relacionadas ($\alpha=0.05$), su intervalo de confianza de 95\,\% y el tamaño del efecto $d_z$~\cite{coh}. El aporte de cada mejora se estimó aplicándola sola sobre la versión teórica con las mismas semillas.
+
+\section{Resultados}
+\subsection{Energía semanal}
+Se completaron las 600 semanas. Ambas versiones tuvieron la misma producción planificada en cada par de semanas y ninguna generó tiempo fuera de horario. La versión mejorada consumió menos energía que la teórica en las tres plantas y en cada una de las 150 semanas comparadas (Tabla~\ref{t:res}, Fig.~\ref{f:energia}). En la panadería, la diferencia media fue de 97.4~kWh por semana, $t(49)=74.4$, $p<0.001$, $d_z=10.5$, con un ahorro de 8.2\,\%. En el taller textil fue de 31.6~kWh, $t(49)=409.4$, $p<0.001$, $d_z=57.9$, con un ahorro de 36.6\,\%. En la carpintería fue de 11.6~kWh, $t(49)=84.2$, $p<0.001$, $d_z=11.9$, con un ahorro de 6.3\,\%.
+
+\begin{table}[t]
+\caption{Resultados semanales por versión (50 semanas pareadas)}
+\label{t:res}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}>{\raggedright}p{2.35cm}ccc@{}}
+\toprule
+Indicador & Panadería & Taller textil & Carpintería\\
+\midrule
+Energía teórica, kWh & 1194.5 (20.4) & 86.3 (1.4) & 183.7 (5.6)\\
+Energía mejorada, kWh & 1097.2 (27.5) & 54.7 (1.1) & 172.1 (5.0)\\
+Diferencia, kWh & 97.4 & 31.6 & 11.6\\
+IC 95\,\% de la diferencia & [94.7, 100.0] & [31.5, 31.8] & [11.3, 11.9]\\
+Ahorro, \% & 8.2 (0.9) & 36.6 (0.5) & 6.3 (0.4)\\
+kWh por unidad & 0.101/0.092 & 0.068/0.043 & 1.036/0.970\\
+Horas-máquina encendidas & 306.6/281.4 & 302.9/252.7 & 110.2/108.1\\
+Utilización, \% & 87.9/90.7 & 76.7/87.6 & 80.2/80.8\\
+Potencia pico, kW & 53.4/52.4 & 10.4/8.8 & 21.2/20.3\\
+Ahorro anual, Q & 7646 & 2482 & 912\\
+Ahorro con datos reemplazados, \% & 5.9 (0.4) & 27.9 (0.5) & 7.0 (0.5)\\
+\bottomrule
+\multicolumn{4}{@{}p{8.3cm}@{}}{\scriptsize Media (desviación estándar). Pares a/b: versión teórica/versión mejorada. Ahorro anual con Q1.51 por kWh y 52 semanas.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig/fig2.pdf}
+\caption{Energía semanal de cada versión: media de 50 semanas y una desviación estándar. Cada panel tiene su propia escala.}
+\label{f:energia}
+\end{figure}
+
+La energía por unidad producida, las horas-máquina encendidas y la potencia pico bajaron en las tres plantas, y la utilización subió, sobre todo en el taller textil (de 76.7\,\% a 87.6\,\%). Con la tarifa vigente y 52 semanas, el ahorro anual estimado fue de Q7646 en la panadería, Q2482 en el taller textil y Q912 en la carpintería.
+
+\subsection{Energía por máquina}
+En la panadería, el horno consumió 70\,\% de la energía de la versión teórica y explicó más de la mitad del ahorro (Fig.~\ref{f:maq}). Con su horario desde las 06:00 pasó de 9.3 a 6.0 arranques por semana ---uno por día--- y sus horas de precalentamiento bajaron de 4.6 a 3.0~h. Las cámaras de fermentación bajaron de 207.2 a 179.6~kWh porque sus horas en espera pasaron de 12.4 a 5.6~h al producir primero el hojaldre, y el extractor bajó de 40.2 a 25.1~kWh. En el taller textil, el compresor era 47\,\% del consumo y bajó de 40.5 a 11.5~kWh ($-71.6$\,\%). Las máquinas rectas redujeron sus horas en espera de 24.8 a 6.1~h, pero su energía solo bajó de 4.3 a 3.9~kWh. En la carpintería bajaron el compresor (54.5 a 46.3~kWh) y el colector (51.2 a 48.9~kWh); la sierra de mesa fue la única máquina que aumentó su consumo (9.4 a 10.6~kWh), porque el nuevo orden aumentó sus horas en espera de 3.7 a 5.4~h.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{fig/fig3.pdf}
+\caption{Energía semanal por máquina en la versión teórica (blanco) y la versión mejorada (gris), media de 50 semanas.}
+\label{f:maq}
+\end{figure*}
+
+La Fig.~\ref{f:perfil} muestra el efecto en un viernes típico. En la panadería, la versión teórica concentró el consumo antes de las 06:00, con el horno precalentando para carros que aún no estaban listos; la versión mejorada desplazó la carga hacia la mañana y terminó la jornada a las 13:15, en lugar de las 11:40, todavía dentro del horario de la planta. En el taller textil, la versión mejorada eliminó el consumo cíclico del compresor fuera del bloque de 12:00 a 15:00.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig/fig5.pdf}
+\caption{Potencia demandada durante un viernes (semana 1, promedio cada 5~min) en la versión teórica (área gris) y la versión mejorada (línea negra).}
+\label{f:perfil}
+\end{figure}
+
+\subsection{Aporte de cada mejora}
+Aplicadas por separado, las mejoras de mayor efecto fueron el horario del horno y el orden con el hojaldre primero en la panadería, el bloque de 3~h del compresor en el taller textil y el programa de fugas en la carpintería (Fig.~\ref{f:aporte}). La suma de los aportes individuales superó el ahorro conjunto en la panadería (11.7\,\% frente a 8.2\,\%) y en el taller textil (41.3\,\% frente a 36.6\,\%), y fue similar en la carpintería (6.5\,\% frente a 6.3\,\%).
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig/fig4.pdf}
+\caption{Ahorro de cada mejora aplicada sola sobre la versión teórica (blanco) y de todas juntas (gris).}
+\label{f:aporte}
+\end{figure}
+
+\subsection{Sensibilidad a los datos estimados}
+Al reemplazar los datos estimados por valores típicos de la categoría, la energía de la versión teórica cambió en promedio 3.8\,\%, 14.1\,\% y 15.2\,\% en la panadería, el taller textil y la carpintería. Con esos datos y las mismas mejoras, la versión mejorada siguió ahorrando energía en las tres plantas: 5.9\,\% en la panadería, 27.9\,\% en el taller textil y 7.0\,\% en la carpintería.
+
+\section{Discusión}
+Los resultados apoyan la hipótesis: cambiar solo la forma de operar redujo la energía en las tres plantas, en todas las semanas simuladas, y el ahorro fue mucho mayor donde un equipo de apoyo funcionaba con independencia de la producción. En el taller textil, limitar el compresor a un bloque de 3~h y reducir sus fugas bastó para ahorrar más de un tercio de la energía.
+
+Las mejoras actuaron por tres mecanismos. El primero es evitar arranques y precalentamientos repetidos: el horno de la versión teórica se apagaba en los huecos de la mañana y debía recalentarse, y fijar su inicio a las 06:00 agrupó los carros en un solo precalentamiento diario. El segundo es reducir la espera de las máquinas con alta potencia en ese estado: producir primero el croissant, de fermentación más larga, hizo que sus carros llegaran al horno mientras se horneaba el pan y redujo a menos de la mitad la espera de las cámaras. El tercero es ligar los equipos de apoyo a la producción real.
+
+Reducir horas de espera no siempre reduce energía. Las máquinas de coser esperaron tres cuartas partes menos, pero ahorraron menos de 1\,\%, porque su potencia en espera es de apenas 0.02~kW; el ahorro depende del producto de las horas por la potencia en ese estado. Del mismo modo, el aumento de consumo de la sierra de mesa indica que un cambio de secuencia traslada esperas entre máquinas y debe evaluarse para toda la planta. Las mejoras tampoco fueron aditivas, porque varias actuaron sobre el mismo tiempo ocioso; un conjunto de medidas debe simularse en conjunto.
+
+Los valores de $t$ y $d_z$ fueron muy grandes porque ambas versiones se simularon con la misma demanda y el modelo es determinista para cada semilla: muestran que el ahorro es consistente frente a la variación de la demanda, no que su magnitud real se conozca con esa precisión. La incertidumbre principal está en los parámetros estimados. Las corridas parciales indican que la dirección del ahorro es robusta en las tres plantas, aunque su magnitud cambia (de 36.6\,\% a 27.9\,\% en el taller textil); los consumos absolutos, sobre todo en la carpintería, con 95.2\,\% de datos estimados, deben confirmarse con mediciones.
+
+El peso del horno (70\,\%) está dentro del rango de 26\,\% a 78\,\% informado para el horneado~\cite{jrc}, lo que respalda que el modelo asigna el consumo a los equipos correctos. El ahorro por apagar máquinas inactivas coincide con~\cite{mou} y con la energía fija de las máquinas descrita en~\cite{gut}; el escaso ahorro en las máquinas de coser es consistente con~\cite{nem}, porque los servomotores ya consumen poco en espera. Este trabajo agrega una comparación de tres actividades con el mismo método, aplicada a pequeñas plantas guatemaltecas y a su tarifa, y muestra que el ahorro depende más del tipo de equipo de apoyo que de la actividad; ofrece así evidencia local para los proyectos de eficiencia que promueve la política nacional~\cite{mem}.
+
+Las medidas evaluadas tienen un costo bajo: horarios de encendido, cambio del orden del plan, reglas de apagado, un temporizador o enclavamiento en el compresor o el extractor y la revisión periódica de fugas. El estudio tiene cinco limitaciones: entre 76.5\,\% y 95.2\,\% de los datos fueron estimados; cada actividad se representó con una sola planta tipo; la demanda fue sintética y se analizó la energía del plan; el costo incluyó solo el cargo por energía, y no se modelaron el desgaste por arranques, el cumplimiento de los operarios ni el costo de mano de obra de una jornada que, en la panadería mejorada, termina más tarde.
+
+\section{Conclusiones}
+Las pequeñas plantas industriales pueden reducir su consumo eléctrico cambiando cuándo y cómo operan sus máquinas. La versión mejorada consumió 8.2\,\% menos en la panadería, 36.6\,\% menos en el taller textil y 6.3\,\% menos en la carpintería, y los mayores ahorros provinieron de los equipos de apoyo y del horno, no de las máquinas más numerosas. Se recomienda a las empresas fijar el encendido del horno, producir primero lo de fermentación más larga, programar el compresor por bloques y mantener un programa de fugas. Para trabajos futuros se propone medir con pinza amperimétrica el horno, las cámaras, los compresores y el colector, repetir la comparación con esos datos y contrastarla con la factura de una empresa real. Con esas mediciones, el simulador puede pasar de comparar versiones teóricas a apoyar decisiones de operación en empresas concretas.
+
+\begin{thebibliography}{16}
+\bibitem{gut} T. Gutowski, J. Dahmus y A. Thiriez, ``Electrical energy requirements for manufacturing processes,'' en \textit{Proc. 13th CIRP Int. Conf. Life Cycle Engineering}, Lovaina, Bélgica, 2006.
+\bibitem{mou} G. Mouzon, M. B. Yildirim y J. Twomey, ``Operational methods for minimization of energy consumption of manufacturing equipment,'' \textit{Int. J. Prod. Res.}, vol. 45, no. 18--19, pp. 4247--4271, 2007.
+\bibitem{thi} S. Thiede, Y. Seow, J. Andersson y B. Johansson, ``Environmental aspects in manufacturing system modelling and simulation---State of the art and research perspectives,'' \textit{CIRP J. Manuf. Sci. Technol.}, vol. 6, no. 1, pp. 78--87, 2013, doi: 10.1016/j.cirpj.2012.10.004.
+\bibitem{cag} E. Cagno y A. Trianni, ``Evaluating the barriers to specific industrial energy efficiency measures: An exploratory study in small and medium-sized enterprises,'' \textit{J. Clean. Prod.}, vol. 82, pp. 70--83, 2014, doi: 10.1016/j.jclepro.2014.06.057.
+\bibitem{jal} N. Jalo, I. Johansson, M. Andrei, T. Nehler y P. Thollander, ``Barriers to and drivers of energy management in Swedish SMEs,'' \textit{Energies}, vol. 14, no. 21, art. 6925, 2021, doi: 10.3390/en14216925.
+\bibitem{agn} L. Rodríguez, ``Mipymes impulsan economía y empleo: representan el 96.3\,\% de las empresas,'' \textit{Agencia Guatemalteca de Noticias}, 4 jul. 2025. [En línea]. Disponible: \url{https://agn.gt/mipymes-impulsan-economia-y-empleo-representan-el-96-3-de-las-empresas/}
+\bibitem{cep} F. Carvajal, R. Poveda Bonilla y M. Gil Sevilla, ``Eficiencia energética en la transición sostenible e inclusiva de América Latina y el Caribe: progresos y políticas,'' Serie Recursos Naturales y Desarrollo, no. 228 (LC/TS.2025/61), CEPAL, Santiago, Chile, sep. 2025.
+\bibitem{mem} Ministerio de Energía y Minas, \textit{Política Nacional de Eficiencia Energética 2023--2050}. Guatemala: MEM, 2023.
+\bibitem{jrc} Joint Research Centre, ``Minimising energy use for baking,'' Best Environmental Management Practice, Comisión Europea. [En línea]. Disponible: \url{https://greenbestpractice.jrc.ec.europa.eu/print/pdf/node/270}
+\bibitem{mas} E. Masanet, P. Therkelsen y E. Worrell, ``Energy efficiency improvement and cost saving opportunities for the baking industry,'' Lawrence Berkeley National Laboratory, 2012, doi: 10.2172/1172002.
+\bibitem{nem} I. Nemeša, ``Energy saving motors for sewing machines,'' \textit{Tekstilna industrija}, vol. 71, no. 1, pp. 39--43, 2023.
+\bibitem{cac} Compressed Air Challenge y U.S. Department of Energy, ``Compressed air system leaks,'' Fact Sheet 7, 2026. [En línea]. Disponible: \url{https://www.compressedairchallenge.org/data/sites/1/media/library/factsheets2026/fact-sheet-7-compressed-air-system-leaks_updated2026.pdf}
+\bibitem{bol} R. M. Bolaños, ``Así quedan las tarifas de energía eléctrica para el trimestre a partir del 1 de agosto,'' \textit{Prensa Libre}, 1 ago. 2026. [En línea]. Disponible: \url{https://www.prensalibre.com/?p=25786104}
+\bibitem{hyn} R. J. Hyndman y G. Athanasopoulos, \textit{Forecasting: Principles and Practice}, 3.ª ed. Melbourne, Australia: OTexts, 2021.
+\bibitem{law} A. M. Law, \textit{Simulation Modeling and Analysis}, 5.ª ed. Nueva York, NY, EE.~UU.: McGraw-Hill, 2015.
+\bibitem{coh} J. Cohen, \textit{Statistical Power Analysis for the Behavioral Sciences}, 2.ª ed. Hillsdale, NJ, EE.~UU.: Lawrence Erlbaum, 1988.
+\end{thebibliography}
+\end{document}

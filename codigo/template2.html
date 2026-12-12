@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador energético de plantas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de ingeniería, sobria y legible para estudiantes.
+   IDEA: tablero de control de planta: cada máquina con su LED y su consumo.
+   PICTURE: diagrama de procesos editable, curva de demanda y energía planificada vs real.
+   COLOUR and TYPE: grafito #1e2a32 en la banda, verde petróleo #0f766e de acento; Outfit + Inter.
+   LAYOUT: banda superior con escenario y cifras; pestañas; paneles a ancho completo. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f7f8,#0e1418);--card:light-dark(#ffffff,#162027);--ink:light-dark(#14212a,#e7edf1);--ink2:light-dark(#4d5e6a,#9db0bd);
+--line:light-dark(#dde4e8,#25323b);--band:light-dark(#1e2a32,#111a20);--bandink:#eef4f6;--acc:light-dark(#0f766e,#2bb3a3);--accbg:light-dark(#e3f3f1,#123430);--hot:#e8590c;
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);
+--ok:light-dark(#0a8a3a,#3ccf6e);--warn:light-dark(#9a5b00,#f2a600);--bad:light-dark(#c0392b,#ff7b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,system-ui,sans-serif;font-weight:600;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,3.6vw,40px)}h2{font-size:23px;margin-bottom:10px}h3{font-size:17px;margin-bottom:6px}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.top{background:var(--band);color:var(--bandink)}
+.top p{margin:6px 0 0;max-width:72ch;color:#b9c7cf}
+.wrap{max-width:1280px;margin:0 auto}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.seg button{font:600 15px Inter,sans-serif;border:1.5px solid #4d6470;background:transparent;color:var(--bandink);border-radius:999px;padding:9px 18px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#2bb3a3;border-color:#2bb3a3;color:#0b1a18}
+#segVer{margin-top:8px}#segVer button{font-size:14px;min-height:40px;border-style:dashed}#segVer button[aria-pressed=true]{background:#f2b84b;border-color:#f2b84b;border-style:solid;color:#2a1c00}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:18px}
+.top .kpi{background:#2a3943;border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font:600 clamp(20px,2.6vw,28px) Outfit,Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi span{font-size:13px}.top .kpi span{color:#b9c7cf}
+.card.kpi span{color:var(--ink2)}.card.kpi b{white-space:normal;font-size:clamp(19px,2.2vw,26px)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:12px max(4vw,16px);border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5;align-items:center}
+.tabs a{font:600 14px Inter,sans-serif;border:1.5px solid var(--line);color:var(--ink2);border-radius:999px;padding:9px 14px;min-height:42px;text-decoration:none;display:inline-flex;align-items:center}
+.tabs a[aria-current=page]{border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+.tabs .sp{flex:1}
+.view{display:none}.view.on{display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.grid12{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:18px}
+@media(max-width:960px){.grid2,.grid12{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.gap{display:grid;gap:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.between{justify-content:space-between;align-items:center}
+.btn{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer;padding:0 14px}
+.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn.sm{min-height:34px;padding:0 10px;font-size:13px}
+.btn.ic{min-width:34px;padding:0}
+.top .btn{background:#2a3943;color:var(--bandink);border-color:#3b4d58}
+:is(.btn,input,select,textarea,a):focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:600;color:var(--ink2);font-size:12.5px;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input,td select{font:14px Inter,sans-serif;padding:5px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+td input[type=number]{width:76px;text-align:right}
+tr.fam td{background:var(--accbg);font-weight:600}
+.q{display:inline-block;font:600 11px Inter;border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:middle}
+.q.F{background:light-dark(#dff3e6,#173d26);color:var(--ok)}.q.D{background:light-dark(#e3eefc,#1a3050);color:var(--s1)}
+.q.L{background:light-dark(#efe6fb,#2c2145);color:light-dark(#6b3fb5,#b99af0)}.q.E{background:light-dark(#fdeedd,#43301a);color:var(--warn)}
+.q.U{background:var(--accbg);color:var(--acc)}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--ink2)}
+label.f input,label.f select,label.f textarea{font:16px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:42px;width:150px}
+label.f textarea{width:100%;min-height:90px}
+.note{font-size:13px;color:var(--ink2)}
+.units{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.unit{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+.unit .hd{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.led{width:12px;height:12px;border-radius:50%;background:#7a8797;flex:none}
+.led.arranque{background:var(--hot);box-shadow:0 0 8px var(--hot)}.led.precal{background:var(--warn)}.led.carga{background:var(--ok)}.led.espera,.led.cambio{background:var(--s1)}
+.unit .kw{font:600 21px Outfit,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.unit .st{font-size:12.5px;color:var(--ink2)}
+.unit .bt{display:flex;gap:5px;margin-top:8px}.unit .bt .btn{flex:1;padding:0 4px;font-size:12.5px;min-height:36px}
+.fig{position:relative;min-height:280px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig.sm{min-height:200px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--ink2);flex-wrap:wrap;margin-bottom:4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.bars .b{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 7em;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.bars .tr{background:var(--bg);border-radius:4px;height:12px}.bars .fl{height:12px;border-radius:0 4px 4px 0;background:var(--s1)}
+.util{height:10px;border-radius:5px;background:var(--bg);overflow:hidden;min-width:80px}.util i{display:block;height:100%;background:var(--acc)}
+.util.alto i{background:var(--hot)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--card);font-size:12px;padding:6px 8px;border-radius:8px;white-space:nowrap;display:none;z-index:30}
+.fichas{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.ficha dl{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 10px;font-size:13.5px;margin:6px 0}
+.ficha dt{color:var(--ink2)}.ficha dd{margin:0}.ficha h4{font:600 13px Inter;margin:12px 0 2px;color:var(--ink2)}
+.ficha ol{padding-left:18px;font-size:13px;margin:4px 0}a{color:var(--acc);overflow-wrap:anywhere}
+.clock{font:600 34px Outfit,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.metodo p,.metodo li{max-width:78ch}.metodo .eq{font:15px/1.6 ui-monospace,Menlo,monospace;background:var(--bg);border-radius:10px;padding:10px 12px;overflow-x:auto;white-space:pre}
+.chip{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin:1px 2px;white-space:nowrap}
+.muted{opacity:.35}
+textarea.code{width:100%;min-height:200px;font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px}
+.ov{position:fixed;inset:0;background:rgba(10,16,20,.55);display:none;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:5vh 12px}
+.ov.on{display:flex}
+.dlg{background:var(--card);color:var(--ink);border-radius:16px;max-width:760px;width:100%;padding:20px;border:1px solid var(--line)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:12px 0}
+.fgrid label.f input,.fgrid label.f select{width:100%}
+.fgrid .full{grid-column:1/-1}
+.err{color:var(--bad);font-size:13px}
+.pie{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:13px;color:var(--ink2);display:grid;gap:4px}.pie b{color:var(--ink)}
+@media(max-width:600px){table{font-size:13px}.bars .b{grid-template-columns:minmax(0,8em) minmax(0,1fr) 6em}}
+@media(prefers-reduced-motion:reduce){.led{box-shadow:none!important}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <div class="row between"><h1>Simulador de consumo energético en plantas industriales</h1>
+    <div class="row"><button class="btn sm" id="bExp">Exportar mis cambios</button><button class="btn sm" id="bImp">Importar</button><button class="btn sm" id="bRst">Restaurar originales</button></div></div>
+  <p>Defina el proceso, los productos y la demanda; el simulador programa la producción, enciende y apaga cada máquina y calcula la energía planificada contra la que realmente se necesitó.</p>
+  <div class="seg" id="segEsc" role="group" aria-label="Escenario"></div>
+  <div class="seg" id="segVer" role="group" aria-label="Versión"></div>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+<nav class="tabs" id="tabs">
+  <a href="#planta">1 · Planta</a><a href="#diagrama">2 · Diagrama de procesos</a><a href="#productos">3 · Productos</a><a href="#pronostico">4 · Pronóstico y plan</a><a href="#manual">5 · Operación</a><a href="#lotes">6 · Simulación por lotes</a><a href="#fichas">7 · Fichas técnicas</a><a href="#metodo">8 · Metodología</a><a href="#comparacion">9 · Base vs. mejorado</a>
+</nav>
+<main>
+<section class="band view" id="v-planta"><div class="wrap gap">
+  <div><h2>Máquinas instaladas y sus parámetros</h2>
+  <p class="note">Edite cantidades, parámetros y el horario productivo de cada máquina (la máquina no inicia operaciones antes de su hora de inicio; lo que termine después de su hora de fin se cuenta como tiempo fuera de horario). Los cambios se aplican a la versión elegida arriba (teórica o mejorada). Si escribe un dato propio (por ejemplo, de la placa de su máquina), se marca <span class="q U">U</span> y deja de contar como dato faltante. Etiquetas: <span class="q F">F</span> fabricante · <span class="q D">D</span> distribuidor · <span class="q L">L</span> literatura · <span class="q E">E</span> estimado · <span class="q U">U</span> usuario.</p></div>
+  <div class="card scroll"><table id="tPlanta"></table></div>
+</div><div class="wrap"><div class="pie" data-pie="planta"></div></div></section>
+
+<section class="band view" id="v-diagrama"><div class="wrap grid12">
+  <div class="card"><div class="row between"><h3>Diagrama de procesos</h3>
+    <label class="f">Resaltar ruta de<select id="dgSel"></select></label></div>
+    <div id="dgSvg"></div></div>
+  <div class="gap"><div class="card"><div class="row between"><h3>Operaciones (en orden)</h3><button class="btn pri sm" id="opAdd">Agregar operación</button></div>
+    <p class="note">El orden de esta lista es el orden en que cada lote recorre las máquinas. Cada producto usa solo las operaciones donde su tiempo es mayor que cero (se editan en Productos).</p>
+    <div class="scroll"><table id="tOps"></table></div></div>
+    <div class="card"><h3>Equipos de apoyo</h3><div id="apoyo"></div></div></div>
+</div><div class="wrap"><div class="pie" data-pie="diagrama"></div></div></section>
+
+<section class="band view" id="v-productos"><div class="wrap gap">
+  <div class="card"><div class="row between"><h3>Familias (líneas de producción)</h3><button class="btn pri sm" id="famAdd">Agregar familia</button></div>
+    <p class="note">Las familias se producen en este orden durante el día. El cambio de línea es el tiempo de limpieza o ajuste cuando una máquina pasa de una familia a otra: la máquina queda encendida en espera.</p>
+    <div class="scroll"><table id="tFam"></table></div></div>
+  <div class="card"><div class="row between"><h3>Catálogo de productos</h3><button class="btn pri sm" id="prAdd">Agregar producto</button></div><p class="note" id="prLim"></p>
+    <p class="note">La demanda base y su variación alimentan el pronóstico. Los tiempos por operación definen la ruta y el uso de cada máquina.</p>
+    <div class="scroll"><table id="tProd"></table></div></div>
+</div><div class="wrap"><div class="pie" data-pie="productos"></div></div></section>
+
+<section class="band view" id="v-pronostico"><div class="wrap gap">
+  <div class="card"><div class="row">
+    <label class="f">Semana planificada (lunes)<input type="date" id="pI"></label>
+    <label class="f">Semanas de historial<input type="number" id="pH" min="4" max="52"></label>
+    <label class="f">Semanas del promedio móvil<input type="number" id="pN" min="1" max="12"></label>
+    <label class="f">Ajuste del plan (%)<input type="number" id="pA" step="1"></label>
+    <label class="f">Semilla del historial<input type="number" id="pS"></label>
+    <label class="f">Tarifa (Q/kWh)<input type="number" id="pT" step="0.01"></label>
+    <button class="btn" id="pNew">Generar otro historial</button>
+    <button class="btn" id="pRealAdd">Agregar o editar demanda real</button>
+    <button class="btn pri" id="pSave">Guardar semana en la base de datos</button>
+  </div><p class="note">La demanda histórica es simulada a partir de la demanda base de cada producto. La demanda real se simula igual, salvo los valores que usted escriba en la tabla.</p></div>
+  <div class="kpis" id="pKpis"></div>
+  <div class="grid2">
+    <div class="card"><h3>Demanda semanal total</h3><div class="legend"><span><i style="background:var(--s1)"></i>Historial y pronóstico</span><span><i style="background:var(--s2)"></i>Demanda real</span></div><div class="fig" id="pFig"></div></div>
+    <div class="card"><h3>Energía por máquina en la semana (kWh)</h3><div class="legend"><span><i style="background:var(--s1)"></i>Planificada</span><span><i style="background:var(--s2)"></i>Con demanda real</span></div><div class="bars" id="pBars"></div></div>
+  </div>
+  <div class="card"><h3>Pronóstico y plan por producto</h3><p class="note">Plan = pronóstico repartido por día según el patrón semanal. Escriba la demanda real en las celdas de la derecha (vacío = simulada).</p><div class="scroll"><table id="tPron"></table></div></div>
+  <div class="grid2">
+    <div class="card"><h3>Capacidad y cuello de botella (día de mayor plan)</h3><div class="scroll"><table id="tCap"></table></div></div>
+    <div class="card"><h3>Energía por día</h3><div class="scroll"><table id="tDias"></table></div></div>
+  </div>
+  <div class="card"><h3>Tiempos de utilización por máquina (semana planificada)</h3><p class="note">Encendida = produciendo + en espera + precalentando. Utilización = horas produciendo ÷ horas encendida. Fuera de horario = horas que la máquina trabajó después del fin de su horario productivo.</p><div class="scroll"><table id="tUso"></table></div></div>
+  <div class="card"><div class="row between"><h3>Base de datos de semanas guardadas</h3><div class="row"><button class="btn sm" id="dbCopy">Copiar CSV</button><button class="btn sm" id="dbClr">Vaciar</button></div></div><div class="scroll"><table id="tDb"></table></div></div>
+</div><div class="wrap"><div class="pie" data-pie="pronostico"></div></div></section>
+
+<section class="band view" id="v-manual"><div class="wrap gap">
+  <div class="row between">
+    <div><div class="note">Reloj simulado</div><div class="clock" id="clk">--:--:--</div></div>
+    <label class="f">Modo<select id="mMode" style="width:240px"><option value="plan">Seguir el plan del día</option><option value="semana">Seguir el plan de la semana</option><option value="manual">Control manual</option></select></label>
+    <label class="f">Día del plan<select id="mDay"></select></label>
+    <label class="f">Velocidad<select id="spd"><option value="1">1×</option><option value="60">60× (1 s = 1 min)</option><option value="300" selected>300×</option><option value="900">900×</option><option value="3600">3600× (1 s = 1 h)</option></select></label>
+    <div class="row"><button class="btn pri" id="mRun">Pausar</button><button class="btn" id="mAllOn">Encender todo</button><button class="btn" id="mAllOff">Apagar todo</button><button class="btn" id="mReset">Reiniciar</button></div>
+  </div>
+  <div class="kpis" id="mKpis"></div>
+  <div class="card"><div class="legend"><span><i style="background:var(--s1)"></i>Demanda total (kW, promedio por minuto)</span><span><i style="background:var(--hot)"></i>Pico instantáneo</span></div><div class="fig" id="mFig"></div></div>
+  <div class="units" id="units"></div>
+  <div class="card"><div class="row between"><h3>Registro de eventos</h3><button class="btn sm" id="mCopy">Copiar registro CSV</button></div><div class="scroll" style="max-height:260px;overflow:auto"><table id="tLog"></table></div></div>
+</div><div class="wrap"><div class="pie" data-pie="manual"></div></div></section>
+
+<section class="band view" id="v-lotes"><div class="wrap gap">
+  <div class="card"><div class="row">
+    <label class="f">Corridas completas<input type="number" id="nC" value="50" min="1" max="500"></label>
+    <label class="f">Corridas parciales<input type="number" id="nP" value="50" min="0" max="500"></label>
+    <label class="f">Semilla<input type="number" id="sd" value="2026"></label>
+    <label class="f">Datos faltantes<select id="mdF" style="width:250px"><option value="real">Ocultar los datos estimados (E)</option><option value="azar">Ocultar al azar con la proporción real</option></select></label>
+    <button class="btn pri" id="bRun">Ejecutar escenario actual</button>
+    <button class="btn" id="bRun3">Ejecutar los 3 escenarios</button>
+  </div>
+  <p class="note" id="dfNota"></p>
+  <p class="note"><b>Cómo se ocultan los datos.</b> “Ocultar los datos estimados”: en cada corrida parcial se ocultan exactamente los parámetros marcados E (los mismos en todas las corridas). “Ocultar al azar con la proporción real”: cada parámetro se oculta con una probabilidad igual al porcentaje de datos estimados, así cada corrida pierde datos distintos. <b>Ejecutar los 3 escenarios</b> corre la misma configuración en panadería, taller textil y carpintería (por ejemplo, 3 × 100 = 300 corridas). Esta semilla es independiente de la semilla del historial de la pestaña Pronóstico.</p>
+  <details><summary class="note">Ver qué datos son estimados</summary><div class="scroll" style="max-height:300px;overflow:auto"><table id="tDF"></table></div></details></div>
+  <div id="lRes"><p class="note">Ejecute un lote para ver resultados. Cada corrida simula una semana: historial → pronóstico → plan → demanda real → energía.</p></div>
+</div><div class="wrap"><div class="pie" data-pie="lotes"></div></div></section>
+
+<section class="band view" id="v-fichas"><div class="wrap"><h2>Fichas técnicas del escenario</h2><p class="note">Datos publicados por fabricantes y distribuidores, con referencias. Puede agregar datos propios con su fuente; se marcan <span class="q U">U</span>.</p><div class="fichas" id="fichas"></div></div><div class="wrap"><div class="pie" data-pie="fichas"></div></div></section>
+
+<section class="band view" id="v-comparacion"><div class="wrap gap">
+  <div><h2>Escenario teórico (base) contra escenario mejorado</h2><p class="note">La versión base usa solo los datos teóricos (fichas, literatura y estimaciones documentadas). La versión mejorada parte de la base y aplica las mejoras propuestas. Ambas se simulan con las mismas semanas de demanda (mismas semillas), así la diferencia de energía se debe solo a las mejoras.</p></div>
+  <div class="grid2">
+    <div class="card"><div class="row between"><h3>Mejoras propuestas</h3><button class="btn sm" id="mjAdd">Agregar nota de mejora</button></div><div id="mjList"></div></div>
+    <div class="card"><h3>Cambios detectados entre versiones</h3><p class="note">Se calculan solos comparando la versión mejorada con la base. Para cambiar una mejora, elija “Versión mejorada” arriba y edite Planta, Diagrama o Productos.</p><div id="mjDiff"></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" id="mjReset">Restablecer la versión mejorada a la propuesta</button><button class="btn sm" id="mjCopy">Copiar la base a la versión mejorada</button></div></div>
+  </div>
+  <div class="card"><div class="row">
+    <label class="f">Corridas completas<input type="number" id="cC" value="50" min="1" max="500"></label>
+    <label class="f">Corridas parciales<input type="number" id="cP" value="50" min="0" max="500"></label>
+    <label class="f">Semilla<input type="number" id="cS" value="2026"></label>
+    <button class="btn pri" id="cRun">Comparar este escenario</button><button class="btn" id="cRun3">Comparar los 3 escenarios</button>
+  </div><p class="note">Cada corrida es una semana. La corrida n.º k de la base y la n.º k de la versión mejorada tienen la misma demanda y el mismo plan.</p></div>
+  <div id="cRes"><p class="note">Ejecute la comparación para ver resultados.</p></div>
+</div></section>
+
+<section class="band view" id="v-metodo"><div class="wrap gap metodo" id="metodo"></div><div class="wrap"><div class="pie" data-pie="metodo"></div></div></section>
+</main>
+<div class="tip" id="tip"></div>
+<div class="ov" id="ov" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
+<script>
+/*DATA*/
+/*ENGINE*/
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf=(x,d=1)=>(+x||0).toLocaleString("es",{maximumFractionDigits:d,minimumFractionDigits:d});
+const f0=x=>Math.round(+x||0).toLocaleString("es");
+const clone=o=>JSON.parse(JSON.stringify(o));
+const byId=Object.fromEntries(MAQ2.map(m=>[m.id,m]));
+const ctx={DEF:DEF_CAT2,MAQ:MAQ2,PF:PF_DEF,ESC:ESCENARIOS};
+const ESCS=Object.keys(ESCENARIOS);
+const PARAMS=[["P","Potencia nominal","kW"],["fc","Fracción al producir","0–1"],["esp","En espera","kW"],["k","Pico arranque","×"],["t","Duración arranque","s"],["precal","Precalent.","min"],["apagar","Apagar tras","min"]];
+const QK={P:"P",fc:"fc",esp:"esp",k:"k",t:"k",precal:"precal",apagar:"apagar"};
+const REGLA={proceso:"La enciende el plan de producción",["24h"]:"Encendida 24 h (compresor cíclico)",turno:"Encendida todo el turno (cíclica)",sigue:"Acompaña a otras máquinas"};
+const ESTADO={off:"Apagada",arranque:"Arranque",precal:"Precalentamiento",carga:"Produciendo",espera:"En espera",cambio:"Cambio de línea"};
+const SECC_F=["Identificación","Características eléctricas","Datos de operación","Datos de producción"];
+
+/* ── Estado ── */
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const deIso=s=>{const [y,m,d]=String(s).split("-").map(Number);return new Date(y,(m||1)-1,d||1,12);};
+function lunesDe(s){const d=deIso(s);const wd=d.getDay();d.setDate(d.getDate()-((wd+6)%7));return iso(d);}
+function lunesProx(){const d=new Date();d.setHours(12);const wd=d.getDay();d.setDate(d.getDate()+(((8-wd)%7)||7));return iso(d);}
+const masDias=(s,n)=>{const d=deIso(s);d.setDate(d.getDate()+n);return d;};
+const ddmm=d=>String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
+function verBase(e){ const ini=ESCENARIOS[e].inicio, fin=ini+PROCESOS[e].horasTurno; return {planta:MAQ2.filter(m=>m.esc===e).map(m=>({id:m.id,qty:CANT2[m.id]||1,sim:Object.assign(clone(m.sim),{hIni:ini,hFin:fin}),qu:{}})), proc:clone(PROCESOS[e])}; }
+function verMejora(e){ const v=verBase(e); for(const m of MEJORAS[e]) m.aplicar(v); return v; }
+function inicial(){ const S={esc:"panaderia",ver:"base",tarifa:1.51,V:{},pron:{},notas:{fichas:{},metodo:[],mejoras:{}},db:[]};
+  for(const e of ESCS){ S.V[e]={base:verBase(e),mejora:verMejora(e)}; S.pron[e]={H:8,n:4,ajuste:0,seed:2026,real:{},inicio:lunesProx()}; S.notas.mejoras[e]=[]; } return S; }
+let S=inicial(); const LOTE={}, COMP={};
+try{ const sv=JSON.parse(localStorage.getItem("simPI4v3")||"null"); if(sv&&sv.v===3) S=Object.assign(inicial(),sv.S); }catch(e){}
+for(const e of ESCS){ if(S.pron[e]&&!S.pron[e].inicio) S.pron[e].inicio=lunesProx(); if(!S.notas.mejoras) S.notas.mejoras={}; if(!S.notas.mejoras[e]) S.notas.mejoras[e]=[]; }
+let GUARDADO=true; const save=()=>{ try{ localStorage.setItem("simPI4v3",JSON.stringify({v:3,S})); GUARDADO=true; }catch(e){ GUARDADO=false; } return GUARDADO; };
+const PL=(e=S.esc,v=S.ver)=>S.V[e][v].planta, PC=(e=S.esc,v=S.ver)=>S.V[e][v].proc;
+const P=()=>PL(), PR=()=>PC(), PN=()=>S.pron[S.esc];
+const maqDe=(it)=>{ const m=byId[it.id]; const q=Object.assign({},m.q); for(const k in it.qu||{}) q[k]="U"; return Object.assign({},m,{sim:it.sim,q}); };
+const plantaEng=(e=S.esc,v=S.ver)=>PL(e,v).map(it=>({m:maqDe(it),qty:it.qty}));
+const nomM=id=>byId[id]?byId[id].nombre:id;
+const t0=(e=S.esc)=>ESCENARIOS[e].inicio*60;
+const diaLbl=(d,e=S.esc)=>PC(e).dias[d]+" "+ddmm(masDias(S.pron[e].inicio,d));
+
+/* ── Modal y formularios ── */
+const ov=$("#ov"), dlg=$("#dlg");
+function cerrar(){ ov.classList.remove("on"); dlg.innerHTML=""; }
+ov.addEventListener("click",e=>{ if(e.target===ov) cerrar(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&ov.classList.contains("on")) cerrar(); });
+function formulario(titulo, campos, alGuardar, extra){
+  dlg.innerHTML=`<h3>${esc(titulo)}</h3>${extra?`<p class="note">${extra}</p>`:""}<form id="frm"><div class="fgrid">${campos.map((c,i)=>{
+    const v=c.v??""; const cls=c.full?" full":"";
+    if(c.tipo==="sel") return `<label class="f${cls}">${esc(c.l)}<select name="${c.k}">${c.op.map(o=>`<option value="${esc(o[0])}"${String(o[0])===String(v)?" selected":""}>${esc(o[1])}</option>`).join("")}</select></label>`;
+    if(c.tipo==="area") return `<label class="f full">${esc(c.l)}<textarea name="${c.k}">${esc(v)}</textarea></label>`;
+    if(c.tipo==="sep") return `<div class="full note" style="font-weight:600;margin-top:6px">${esc(c.l)}</div>`;
+    if(c.tipo==="file") return `<label class="f full">${esc(c.l)}<input name="${c.k}" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.xlsx,.docx"></label>`;
+    return `<label class="f${cls}">${esc(c.l)}<input name="${c.k}" type="${c.tipo||"text"}" ${c.tipo==="number"?'step="any"':""} ${c.min?`min="${c.min}"`:""} ${c.max?`max="${c.max}"`:""} value="${esc(v)}"></label>`;}).join("")}</div>
+    <p class="err" id="ferr"></p><div class="row"><button class="btn pri" type="submit">Guardar</button><button class="btn" type="button" id="fCan">Cancelar</button></div></form>`;
+  ov.classList.add("on"); const fr=$("#frm"); const pr=fr.querySelector("input,select,textarea"); if(pr) pr.focus();
+  $("#fCan").onclick=cerrar;
+  fr.addEventListener("input",()=>$("#ferr").textContent="");
+  fr.onsubmit=async e=>{ e.preventDefault(); const o={}; for(const c of campos){ if(c.tipo==="sep") continue; const el=fr.elements[c.k];
+      if(c.tipo==="file"){ const f=el.files[0]; if(f){ if(f.size>1.5e6){ $("#ferr").textContent="El archivo pesa más de 1.5 MB. Use el enlace (URL) o un archivo más liviano."; return; } o[c.k]={name:f.name,size:f.size,type:f.type,data:await leer(f)}; } else o[c.k]=null; continue; }
+      o[c.k]= c.tipo==="number"? (el.value===""?null:+el.value) : el.value.trim(); }
+    for(const c of campos) if(c.req && (o[c.k]===""||o[c.k]==null)){ $("#ferr").textContent=`Complete el campo "${c.l}".`; return; }
+    const r=alGuardar(o); if(r===false) return; cerrar(); if(!save()) mensaje("No se pudo guardar",`<p>El navegador no tiene espacio para guardar este cambio (probablemente por un archivo adjunto). Use un enlace en lugar del archivo, o exporte sus cambios.</p>`); renderTodo(); };
+}
+const leer=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});
+function confirmar(titulo, texto, si, alSi){ dlg.innerHTML=`<h3>${esc(titulo)}</h3><p>${texto}</p><div class="row"><button class="btn pri" id="cSi">${esc(si)}</button><button class="btn" id="cNo">Cancelar</button></div>`; ov.classList.add("on"); $("#cNo").onclick=cerrar; $("#cSi").onclick=()=>{ cerrar(); alSi(); }; $("#cNo").focus(); }
+function verArchivo(f){ try{ const b64=f.data.split(",")[1], bin=atob(b64), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i); const url=URL.createObjectURL(new Blob([u8],{type:f.type||"application/octet-stream"}));
+  const cuerpo= /^image\//.test(f.type)? `<img src="${url}" alt="${esc(f.name)}" style="max-width:100%">` : /pdf/.test(f.type)? `<iframe src="${url}" title="${esc(f.name)}" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:10px"></iframe>` : `<p>Vista previa no disponible para este tipo de archivo.</p>`;
+  mensaje(f.name+" ("+nf(f.size/1024,0)+" KB)", cuerpo+`<p class="note">El archivo está guardado en este navegador. Si no se muestra, su navegador bloquea la vista previa; conserve también el enlace de la fuente.</p>`); }catch(e){ mensaje("Archivo",`<p>No se pudo abrir el archivo.</p>`); } }
+function mensaje(titulo, html){ dlg.innerHTML=`<h3>${esc(titulo)}</h3>${html}<div class="row" style="margin-top:12px"><button class="btn" id="mOk">Cerrar</button></div>`; ov.classList.add("on"); $("#mOk").onclick=cerrar; }
+function copiar(txt,btn){ const ok=()=>{const o=btn.textContent;btn.textContent="Copiado ✓";setTimeout(()=>btn.textContent=o,1500)};
+  try{ navigator.clipboard.writeText(txt).then(ok,()=>mensaje("Copie el texto",`<textarea class="code">${esc(txt)}</textarea>`)); }catch(e){ mensaje("Copie el texto",`<textarea class="code">${esc(txt)}</textarea>`); } }
+const csvq=v=>{v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+const toCSV=rows=>"﻿"+rows.map(r=>r.map(csvq).join(",")).join("\n");
+
+$("#bExp").onclick=()=>mensaje("Exportar mis cambios",`<p class="note">Guarde este texto en un archivo. Para recuperar sus cambios, péguelo en Importar.</p><textarea class="code" id="expT" readonly>${esc(JSON.stringify({v:3,S}))}</textarea><div class="row"><button class="btn pri" id="expC">Copiar</button></div>`) || setTimeout(()=>{ const b=$("#expC"); if(b) b.onclick=()=>copiar($("#expT").value,b); });
+$("#bImp").onclick=()=>{ dlg.innerHTML=`<h3>Importar cambios</h3><p class="note">Pegue el texto exportado anteriormente.</p><textarea class="code" id="impT"></textarea><p class="err" id="impE"></p><div class="row"><button class="btn pri" id="impOk">Importar</button><button class="btn" id="impNo">Cancelar</button></div>`; ov.classList.add("on");
+  $("#impNo").onclick=cerrar; $("#impOk").onclick=()=>{ try{ const o=JSON.parse($("#impT").value); if(!o||o.v!==3||!o.S) throw 0; S=Object.assign(inicial(),o.S); save(); cerrar(); renderTodo(); }catch(e){ $("#impE").textContent="El texto no es una exportación válida de este simulador."; } }; };
+$("#bRst").onclick=()=>{ dlg.innerHTML=`<h3>Restaurar valores originales</h3><p>Se borrarán sus cambios en máquinas, diagrama, productos, pronóstico, notas y base de datos. Puede exportarlos antes.</p><div class="row"><button class="btn pri" id="rOk">Restaurar</button><button class="btn" id="rNo">Cancelar</button></div>`; ov.classList.add("on"); $("#rNo").onclick=cerrar; $("#rOk").onclick=()=>{ S=inicial(); save(); cerrar(); renderTodo(); }; };
+
+/* ── Cálculo de la semana del pronóstico (cacheado) ── */
+let CACHE={};
+function semana(e=S.esc,v=S.ver){ const ck=e+"|"+v;
+  if(CACHE[ck]) return CACHE[ck];
+  const proc=PC(e,v), pn=S.pron[e], pl=plantaEng(e,v);
+  const r=mulberry32(pn.seed|0); const hist=historial(proc,pn.H,r); const pr=pronosticar(proc,hist,Math.min(pn.n,pn.H),(pn.ajuste||0)/100);
+  const plan={}, real={}, realSim={};
+  for(const p of proc.productos){ plan[p.id]=pr[p.id].plan; realSim[p.id]=proc.wf.map((_,d)=>demandaDia(p,proc.wf,d,r));
+    real[p.id]=realSim[p.id].map((v,d)=>{ const u=(pn.real[p.id]||[])[d]; return (u===""||u==null)? v : +u; }); }
+  const EP=energiaSemana(proc,pl,plan,t0(e)), ER=energiaSemana(proc,pl,real,t0(e));
+  const tot=o=>Object.values(o).reduce((a,v)=>a+v.reduce((x,y)=>x+y,0),0);
+  const uP=tot(plan), uR=tot(real);
+  let dPico=0, mx=-1; proc.wf.forEach((_,d)=>{ const s=proc.productos.reduce((a,p)=>a+plan[p.id][d],0); if(s>mx){mx=s;dPico=d;} });
+  const demPico=Object.fromEntries(proc.productos.map(p=>[p.id,plan[p.id][dPico]]));
+  const cap=capacidad(proc,pl,demPico,proc.horasTurno);
+  let ae=0,c=0; for(const p of proc.productos){ const sem=pr[p.id]; if(sem.mape!=null){ae+=sem.mape;c++;} }
+  const res={proc,hist,pr,plan,real,realSim,EP,ER,uP,uR,cap,dPico,mape:c?ae/c:null,df:datosFaltantes(pl)};
+  CACHE[ck]=res; return res;
+}
+const invalidar=()=>{ CACHE={}; };
+
+/* ── Encabezado ── */
+function renderTop(){
+  $("#segVer").innerHTML=[["base","Versión teórica (base)"],["mejora","Versión mejorada (propuesta)"]].map(([k,l])=>`<button data-ver="${k}" aria-pressed="${k===S.ver}">${l}</button>`).join("");
+  $("#segEsc").innerHTML=ESCS.map(k=>`<button data-e="${k}" aria-pressed="${k===S.esc}">${esc(ESCENARIOS[k].nombre)}</button>`).join("");
+  const w=semana(), kw=P().reduce((a,x)=>a+x.sim.P*x.qty,0), c=w.cap[0];
+  $("#kpis").innerHTML=[[nf(kw)+" kW","Potencia instalada"],[f0(w.EP.kwh)+" kWh","Energía planificada esta semana"],[(w.EP.kwh>=w.ER.kwh?"+":"")+nf((w.EP.kwh-w.ER.kwh)/w.ER.kwh*100)+" %","Planificado vs. real"],[nf(w.df.p*100,0)+" %","Datos estimados (faltantes)"],[c?esc(nomM(c.id).split(" ")[0]+" "+nf(c.util*100,0)+" %"):"—","Cuello de botella"]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("#segEsc [data-e]"); if(b){ S.esc=b.dataset.e; save(); renderTodo(); } const v=e.target.closest("#segVer [data-ver]"); if(v){ S.ver=v.dataset.ver; save(); renderTodo(); } });
+
+/* ── 1 Planta ── */
+function renderPlanta(){
+  const rows=P().map((it,i)=>{ const m=maqDe(it); const reg=it.sim.regla||"proceso";
+    return `<tr><td><b>${esc(m.nombre)}</b><br><span class="note">${esc(m.id)} · ${esc(m.fabricante)} ${esc(m.modelo)}</span></td>
+    <td class="n"><input type="number" min="0" max="50" data-i="${i}" data-k="qty" value="${it.qty}" aria-label="Cantidad"></td>`+
+    PARAMS.map(([k])=>{ const q=m.q[QK[k]]; if(q==null && k==="precal") return `<td class="n note">—</td>`;
+      return `<td class="n"><input type="number" step="any" data-i="${i}" data-k="${k}" value="${it.sim[k]??0}"><span class="q ${q||"E"}">${q||"E"}</span></td>`; }).join("")+
+    `<td class="n" style="white-space:nowrap"><input type="number" step="0.25" min="0" max="24" data-i="${i}" data-k="hIni" value="${it.sim.hIni??""}" aria-label="Inicio del horario" style="width:62px"> a <input type="number" step="0.25" min="0" max="30" data-i="${i}" data-k="hFin" value="${it.sim.hFin??""}" aria-label="Fin del horario" style="width:62px"></td><td class="note">${esc(REGLA[reg])}${reg==="sigue"?": "+(it.sim.sigue||[]).map(nomM).map(esc).join(", "):""}</td></tr>`; }).join("");
+  $("#tPlanta").innerHTML=`<thead><tr><th>Máquina</th><th class="n">Cant.</th>${PARAMS.map(p=>`<th class="n">${p[1]}<br><span class="note">${p[2]}</span></th>`).join("")}<th class="n">Horario productivo<br><span class="note">hora inicio a fin</span></th><th>Regla de encendido</th></tr></thead><tbody>${rows}</tbody>`;
+}
+$("#tPlanta").addEventListener("change",e=>{ const t=e.target; if(!t.dataset.k) return; const it=P()[+t.dataset.i], k=t.dataset.k; const v=parseFloat(t.value); if(isNaN(v)) return;
+  if(k==="qty") it.qty=Math.max(0,Math.min(50,Math.round(v))); else if(k==="hIni"||k==="hFin") it.sim[k]=v; else { it.sim[k]=v; it.qu=it.qu||{}; it.qu[QK[k]]=1; }
+  save(); invalidar(); renderTodo(); });
+
+/* ── 2 Diagrama ── */
+function renderDiagrama(){
+  const pr=PR(); const sel=$("#dgSel").value||"todas";
+  $("#dgSel").innerHTML=`<option value="todas">Todas las operaciones</option>`+pr.familias.slice().sort((a,b)=>a.orden-b.orden).map(f=>`<optgroup label="${esc(f.nombre)}">${pr.productos.filter(p=>p.fam===f.id).map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join("")}</optgroup>`).join("");
+  $("#dgSel").value=[...$("#dgSel").options].some(o=>o.value===sel)?sel:"todas";
+  const prod=pr.productos.find(p=>p.id===$("#dgSel").value);
+  const W=560, bw=380, bh=50, gap=22, x=20; let y=10; const n=pr.ops.length; const H=n*(bh+gap)+10;
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Diagrama de procesos"><defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="currentColor" stroke-width="1.6"/></marker></defs>`;
+  pr.ops.forEach((op,i)=>{ const usa=!prod || (+prod.t[op.id]||0)>0; const maq=!!op.maq;
+    const fill=maq?"var(--accbg)":"var(--bg)", st=maq?"var(--acc)":"var(--line)";
+    const tm=prod? (+prod.t[op.id]||0) : null;
+    g+=`<g class="${usa?"":"muted"}"><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="9" fill="${fill}" stroke="${st}" stroke-width="1.2"/>
+      <text x="${x+14}" y="${y+21}" font-size="14" font-weight="600" fill="var(--ink)">${i+1}. ${esc(op.nombre)}</text>
+      <text x="${x+14}" y="${y+39}" font-size="12.5" fill="var(--ink2)">${maq?esc(nomM(op.maq)):"Manual (sin consumo eléctrico)"}</text>
+      ${tm!=null&&tm>0?`<text x="${x+bw+12}" y="${y+30}" font-size="13" fill="var(--ink)">${nf(tm,2)} min/${op.base==="lote"?"lote":"unidad"}</text>`:""}</g>`;
+    if(i<n-1) g+=`<line x1="${x+bw/2}" y1="${y+bh+2}" x2="${x+bw/2}" y2="${y+bh+gap-3}" stroke="var(--ink2)" stroke-width="1.3" marker-end="url(#ar)" style="color:var(--ink2)"/>`;
+    y+=bh+gap; });
+  $("#dgSvg").innerHTML=g+"</svg>"+(prod?`<p class="note">${esc(prod.nombre)}: ${esc(prod.medida)}. Las operaciones atenuadas no forman parte de su ruta.</p>`:"");
+  const maqOps=[["","Manual (sin máquina)"],...P().filter(it=>(it.sim.regla||"proceso")==="proceso").map(it=>[it.id,nomM(it.id)])];
+  $("#tOps").innerHTML=`<thead><tr><th>#</th><th>Operación</th><th>Máquina</th><th>Tiempo por</th><th></th></tr></thead><tbody>${pr.ops.map((op,i)=>`<tr><td class="n">${i+1}</td><td>${esc(op.nombre)}${origen(op.origen)}</td><td>${op.maq?esc(nomM(op.maq)):'<span class="note">Manual</span>'}</td><td>${op.base==="lote"?"Lote":"Unidad"}</td>
+    <td class="n"><button class="btn sm ic" data-op="up" data-i="${i}" aria-label="Subir">↑</button> <button class="btn sm ic" data-op="dn" data-i="${i}" aria-label="Bajar">↓</button> <button class="btn sm ic" data-op="ed" data-i="${i}" aria-label="Editar">✎</button> <button class="btn sm ic" data-op="del" data-i="${i}" aria-label="Eliminar">✕</button></td></tr>`).join("")}</tbody>`;
+  $("#tOps").dataset.maq=JSON.stringify(maqOps);
+  $("#apoyo").innerHTML=P().filter(it=>(it.sim.regla||"proceso")!=="proceso").map(it=>`<p><b>${esc(nomM(it.id))}</b> · ${esc(REGLA[it.sim.regla])}${it.sim.regla==="sigue"?": "+(it.sim.sigue||[]).map(nomM).map(esc).join(", "):""}</p>`).join("")||'<p class="note">Sin equipos de apoyo.</p>';
+}
+$("#dgSel").addEventListener("change",renderDiagrama);
+function formOp(i){ const pr=PR(); const op=i==null?{nombre:"",maq:"",base:"unidad"}:pr.ops[i]; const maqOps=JSON.parse($("#tOps").dataset.maq||"[]");
+  formulario(i==null?"Agregar operación":"Editar operación",[
+    {k:"nombre",l:"Nombre de la operación",v:op.nombre,req:true,full:true},
+    {k:"maq",l:"Máquina que la realiza",tipo:"sel",op:maqOps,v:op.maq||""},
+    {k:"base",l:"El tiempo se mide por",tipo:"sel",op:[["lote","Lote completo"],["unidad","Unidad"]],v:op.base},
+    ...(i==null?[{k:"pos",l:"Posición (1 = primera)",tipo:"number",v:pr.ops.length+1}]:[])],
+    o=>{ if(i==null){ const id="X"+Date.now().toString(36); const pos=Math.max(1,Math.min(pr.ops.length+1,(o.pos|0)||pr.ops.length+1));
+        pr.ops.splice(pos-1,0,{id,nombre:o.nombre,maq:o.maq||null,base:o.base,origen:"usuario"}); for(const p of pr.productos) p.t[id]=0; }
+      else { Object.assign(op,{nombre:o.nombre,maq:o.maq||null,base:o.base}); if(op.origen!=="usuario") op.origen="editado"; } invalidar(); },
+    "Después de agregarla, asigne su tiempo a cada producto en la pestaña Productos (0 = el producto no pasa por ella).");
+}
+$("#opAdd").onclick=()=>formOp(null);
+$("#tOps").addEventListener("click",e=>{ const b=e.target.closest("[data-op]"); if(!b) return; const pr=PR(), i=+b.dataset.i, a=b.dataset.op;
+  if(a==="ed") return formOp(i);
+  if(a==="del"){ dlg.innerHTML=`<h3>Eliminar operación</h3><p>Se eliminará “${esc(pr.ops[i].nombre)}” y sus tiempos en todos los productos.</p><div class="row"><button class="btn pri" id="dOk">Eliminar</button><button class="btn" id="dNo">Cancelar</button></div>`; ov.classList.add("on"); $("#dNo").onclick=cerrar; $("#dOk").onclick=()=>{ const id=pr.ops[i].id; pr.ops.splice(i,1); for(const p of pr.productos) delete p.t[id]; cerrar(); invalidar(); save(); renderTodo(); }; return; }
+  const j=a==="up"?i-1:i+1; if(j<0||j>=pr.ops.length) return; [pr.ops[i],pr.ops[j]]=[pr.ops[j],pr.ops[i]]; invalidar(); save(); renderTodo(); });
+
+/* ── 3 Productos ── */
+const origen=o=>o==="usuario"?' <span class="q U">Agregado por el usuario</span>':o==="editado"?' <span class="q U">Editado por el usuario</span>':"";
+function minUnidad(p,pr){ let s=0; for(const op of pr.ops){ const t=+p.t[op.id]||0; if(t>0) s+= op.base==="lote"? t/Math.max(1,p.lote) : t; } return s; }
+function renderProductos(){
+  const pr=PR(); const fams=pr.familias.slice().sort((a,b)=>a.orden-b.orden);
+  $("#tFam").innerHTML=`<thead><tr><th class="n">Orden</th><th>Familia</th><th class="n">Cambio de línea (min)</th><th class="n">Productos</th><th></th></tr></thead><tbody>${fams.map(f=>`<tr><td class="n"><input type="number" min="1" data-f="${esc(f.id)}" data-k="orden" value="${f.orden}"></td><td>${esc(f.nombre)}${origen(f.origen)}</td><td class="n"><input type="number" min="0" data-f="${esc(f.id)}" data-k="cambio" value="${f.cambio}"></td><td class="n">${pr.productos.filter(p=>p.fam===f.id).length}</td><td class="n"><button class="btn sm ic" data-fe="${esc(f.id)}" aria-label="Editar">✎</button> <button class="btn sm ic" data-fd="${esc(f.id)}" aria-label="Eliminar">✕</button></td></tr>`).join("")}</tbody>`;
+  const w=semana(); const lleno=pr.productos.length>=3; $("#prAdd").disabled=lleno; $("#prLim").textContent=lleno?"Máximo 3 productos por industria. Para agregar otro, elimine o edite uno de los actuales.":`Puede agregar ${3-pr.productos.length} producto(s) más (máximo 3 por industria).`;
+  $("#tProd").innerHTML=`<thead><tr><th>Producto</th><th class="n">Lote</th><th class="n">Demanda base/día</th><th class="n">Variación</th><th class="n">Min por unidad</th><th>Ruta por máquinas</th><th>Fuente de tiempos</th><th class="n">kWh/unidad (plan)</th><th></th></tr></thead><tbody>${fams.map(f=>`<tr class="fam"><td colspan="9">${esc(f.nombre)}</td></tr>`+pr.productos.filter(p=>p.fam===f.id).map(p=>{
+    const ruta=pr.ops.filter(op=>op.maq&&(+p.t[op.id]||0)>0).map(op=>`<span class="chip">${esc(nomM(op.maq).split(" ").slice(0,2).join(" "))}</span>`).join("");
+    const qs=Object.values(p.qt||{}); const nL=qs.filter(q=>q==="L"||q==="D"||q==="U").length, nT=pr.ops.filter(op=>(+p.t[op.id]||0)>0).length;
+    const u=(w.plan[p.id]||[]).reduce((a,b)=>a+b,0), k=w.EP.porProd[p.id]||0;
+    const fu=(p.urefs||[]).map((r,j)=>`${r.u?`<a href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.t||"enlace")}</a>`:esc(r.t||"")}${r.file?` <button class="btn sm" data-vf="${esc(p.id)}" data-j="${j}">Ver ${esc(r.file.name)}</button>`:""} <span class="q U">U</span>`).join(" ");
+    return `<tr><td>${esc(p.nombre)}${origen(p.origen)}<br><span class="note">${esc(p.medida)}</span></td><td class="n">${p.lote} ${esc(p.unidad)}</td><td class="n">${f0(p.dem)}</td><td class="n">±${nf(p.cv*100,0)} %</td><td class="n">${nf(minUnidad(p,pr),2)}</td><td>${ruta}</td><td>${nL?`<span class="q L">${nL} de ${nT} con fuente</span>`:`<span class="q E">estimados</span>`} ${(p.refs||[]).map(r=>FUENTES_PROC[r]?`<a href="${esc(FUENTES_PROC[r].u)}" target="_blank" rel="noopener" title="${esc(FUENTES_PROC[r].t)}">[${esc(r)}]</a>`:"").join(" ")} ${fu}</td><td class="n">${u?nf(k/u,3):"—"}</td>
+      <td class="n"><button class="btn sm ic" data-pe="${esc(p.id)}" aria-label="Editar">✎</button> <button class="btn sm ic" data-pd="${esc(p.id)}" aria-label="Eliminar">✕</button></td></tr>`; }).join("")).join("")}</tbody>`;
+}
+$("#tFam").addEventListener("change",e=>{ const t=e.target; if(!t.dataset.f) return; const f=PR().familias.find(x=>x.id===t.dataset.f); const v=parseFloat(t.value); if(isNaN(v)) return; f[t.dataset.k]=Math.max(0,v); invalidar(); save(); renderTodo(); });
+function formFam(id){ const pr=PR(); const f=id?pr.familias.find(x=>x.id===id):{nombre:"",orden:pr.familias.length+1,cambio:15};
+  formulario(id?"Editar familia":"Agregar familia",[{k:"nombre",l:"Nombre de la familia",v:f.nombre,req:true,full:true},{k:"orden",l:"Orden en el día",tipo:"number",v:f.orden,req:true},{k:"cambio",l:"Cambio de línea (min)",tipo:"number",v:f.cambio,req:true}],
+  o=>{ if(id){ Object.assign(f,o); if(f.origen!=="usuario") f.origen="editado"; } else pr.familias.push(Object.assign({id:"F"+Date.now().toString(36),origen:"usuario"},o)); invalidar(); }); }
+$("#famAdd").onclick=()=>formFam(null);
+$("#tFam").addEventListener("click",e=>{ const b=e.target.closest("[data-fe],[data-fd]"); if(!b) return; if(b.dataset.fe) return formFam(b.dataset.fe);
+  const pr=PR(), id=b.dataset.fd; const n=pr.productos.filter(p=>p.fam===id).length;
+  if(n){ mensaje("No se puede eliminar",`<p>La familia tiene ${n} productos. Muévalos a otra familia o elimínelos primero.</p>`); return; }
+  pr.familias=pr.familias.filter(f=>f.id!==id); invalidar(); save(); renderTodo(); });
+function formProd(id){ const pr=PR(); const p=id?pr.productos.find(x=>x.id===id):{nombre:"",fam:pr.familias[0]?.id,lote:10,unidad:"unidades",dem:10,cv:0.2,t:{},qt:{},refs:[],urefs:[],medida:""};
+  const campos=[{k:"nombre",l:"Nombre",v:p.nombre,req:true,full:true},{k:"fam",l:"Familia",tipo:"sel",op:pr.familias.map(f=>[f.id,f.nombre]),v:p.fam},
+    {k:"lote",l:"Unidades por lote",tipo:"number",v:p.lote,req:true},{k:"unidad",l:"Unidad",v:p.unidad},{k:"dem",l:"Demanda base por día",tipo:"number",v:p.dem,req:true},{k:"cv",l:"Variación de la demanda (%)",tipo:"number",v:Math.round(p.cv*100)},
+    {k:"medida",l:"Medida o descripción",v:p.medida,full:true},{tipo:"sep",l:"Tiempo por operación (min; 0 = no pasa por ella) y su fuente"}];
+  for(const op of pr.ops){ campos.push({k:"t_"+op.id,l:`${op.nombre} (por ${op.base})`,tipo:"number",v:+p.t[op.id]||0}); campos.push({k:"q_"+op.id,l:"Fuente del tiempo",tipo:"sel",op:[["E","Estimado"],["L","Literatura"],["D","Distribuidor / ficha"],["U","Dato propio (medido)"]],v:(p.qt||{})[op.id]||"E"}); }
+  const ya=(p.refs||[]).length+(p.urefs||[]).length;
+  campos.push({tipo:"sep",l:"Fuente de la información (obligatoria si algún tiempo viene de literatura o distribuidor)"},{k:"ft",l:"Título o descripción de la fuente",full:true},{k:"fu",l:"Enlace (URL)",full:true},{k:"ff",l:"O adjunte el archivo (PDF o imagen, máx. 1.5 MB)",tipo:"file"});
+  formulario(id?"Editar producto":"Agregar producto",campos,o=>{ if(!(o.lote>0)){ $("#ferr").textContent="El lote debe ser mayor que cero."; return false; }
+    if(o.fu && !/^https?:\/\//i.test(o.fu)){ $("#ferr").textContent="El enlace debe empezar con http:// o https://"; return false; }
+    const conFuente=pr.ops.some(op=>["L","D"].includes(o["q_"+op.id]) && (o["t_"+op.id]||0)>0);
+    if(conFuente && !ya && !o.fu && !o.ff){ $("#ferr").textContent="Indicó tiempos de literatura o distribuidor: agregue el enlace o adjunte el archivo de la fuente."; return false; }
+    const n=id?p:{id:"PX"+Date.now().toString(36),refs:[],urefs:[],t:{},qt:{},origen:"usuario"}; Object.assign(n,{nombre:o.nombre,fam:o.fam,lote:Math.round(o.lote),unidad:o.unidad||"unidades",dem:Math.max(0,o.dem),cv:Math.max(0,(o.cv||0)/100),medida:o.medida});
+    if(id && n.origen!=="usuario") n.origen="editado";
+    for(const op of pr.ops){ n.t[op.id]=Math.max(0,o["t_"+op.id]||0); n.qt[op.id]=o["q_"+op.id]; }
+    if(o.fu||o.ff||o.ft){ (n.urefs||(n.urefs=[])).push({t:o.ft||(o.ff?o.ff.name:o.fu),u:o.fu||"",file:o.ff||null}); }
+    if(!id) pr.productos.push(n); invalidar(); }, ya?`Este producto ya tiene ${ya} fuente(s); puede agregar otra.`:""); }
+$("#prAdd").onclick=()=>{ if(PR().productos.length>=3){ mensaje("Máximo 3 productos",`<p>Cada industria trabaja con un máximo de 3 productos. Elimine o edite uno de los actuales.</p>`); return; } formProd(null); };
+$("#tProd").addEventListener("click",e=>{ const v=e.target.closest("[data-vf]"); if(v){ const p=PR().productos.find(x=>x.id===v.dataset.vf); const r=p&&(p.urefs||[])[+v.dataset.j]; if(r&&r.file) verArchivo(r.file); return; }
+  const b=e.target.closest("[data-pe],[data-pd]"); if(!b) return; if(b.dataset.pe) return formProd(b.dataset.pe);
+  const pr=PR(), pp=pr.productos.find(p=>p.id===b.dataset.pd); confirmar("Eliminar producto",`Se eliminará “${esc(pp.nombre)}” del catálogo de este escenario.`,"Eliminar",()=>{ pr.productos=pr.productos.filter(p=>p.id!==b.dataset.pd); invalidar(); save(); renderTodo(); }); });
+
+/* ── Gráficos ── */
+const tip=$("#tip");
+function svgIn(box){ let s=box.querySelector("svg"); if(!s){ s=document.createElementNS("http://www.w3.org/2000/svg","svg"); box.appendChild(s);} return s; }
+function ejes(W,H,pd,x0,x1,y0,y1,xf,yl,ny=4){ let g=""; for(let i=0;i<=ny;i++){ const v=y0+(y1-y0)*i/ny, y=H-pd.b-(H-pd.t-pd.b)*i/ny; g+=`<line x1="${pd.l}" x2="${W-pd.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pd.l-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--ink2)">${Math.abs(v)>=100?f0(v):nf(v,1)}</text>`; }
+  const nx=W<520?3:6; for(let i=0;i<=nx;i++){ const v=x0+(x1-x0)*i/nx, x=pd.l+(W-pd.l-pd.r)*i/nx; g+=`<text x="${x}" y="${H-pd.b+18}" text-anchor="middle" font-size="12" fill="var(--ink2)">${xf(v)}</text>`; }
+  return g+`<text x="${pd.l}" y="${pd.t-8}" font-size="12" fill="var(--ink2)">${esc(yl)}</text>`; }
+function lineChart(box,series,o){ const s=svgIn(box);
+  box._d=()=>{ const W=s.clientWidth,H=s.clientHeight; if(!W) return; const pd={l:52,r:14,t:24,b:28};
+    const all=series.flatMap(x=>x.pts); if(!all.length){ s.innerHTML=""; return; }
+    const x0=o.x0??Math.min(...all.map(p=>p[0])), x1=Math.max(x0+1,o.x1??Math.max(...all.map(p=>p[0]))); const y0=o.y0??0; const y1=Math.max(1,o.peak||0,...all.map(p=>p[1]))*1.12;
+    const X=v=>pd.l+(W-pd.l-pd.r)*(v-x0)/(x1-x0), Y=v=>H-pd.b-(H-pd.t-pd.b)*(v-y0)/(y1-y0);
+    let g=ejes(W,H,pd,x0,x1,y0,y1,o.xf||(v=>f0(v)),o.yl);
+    if(o.peak) g+=`<line x1="${pd.l}" x2="${W-pd.r}" y1="${Y(o.peak)}" y2="${Y(o.peak)}" stroke="var(--hot)" stroke-dasharray="5 4" stroke-width="2"/><text x="${W-pd.r}" y="${Y(o.peak)-6}" text-anchor="end" font-size="12" fill="var(--ink)">pico ${nf(o.peak,2)} kW</text>`;
+    for(const se of series){ if(!se.pts.length) continue; if(se.line!==false) g+=`<polyline fill="none" stroke="${se.c}" stroke-width="2" ${se.dash?'stroke-dasharray="6 4"':""} points="${se.pts.map(p=>X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join(" ")}"/>`;
+      if(se.dots) g+=se.pts.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="${se.c}" stroke="var(--card)" stroke-width="2"/>`).join(""); }
+    g+=`<line id="xh" y1="${pd.t}" y2="${H-pd.b}" stroke="var(--ink2)" visibility="hidden"/>`; s.innerHTML=g;
+    s.onmousemove=ev=>{ const r=s.getBoundingClientRect(),mx=ev.clientX-r.left; if(mx<pd.l||mx>W-pd.r){tip.style.display="none";return;}
+      const xv=x0+(mx-pd.l)/(W-pd.l-pd.r)*(x1-x0); let h=`<b>${esc((o.xf||f0)(xv))}</b>`;
+      for(const se of series){ if(!se.pts.length) continue; let b=se.pts[0]; for(const p of se.pts) if(Math.abs(p[0]-xv)<Math.abs(b[0]-xv)) b=p; if(Math.abs(b[0]-xv)<=(x1-x0)/8) h+=`<br>${esc(se.n||"")}: ${nf(b[1],o.dec??1)} ${esc(o.u||"")}`; }
+      const xh=s.querySelector("#xh"); xh.setAttribute("x1",mx); xh.setAttribute("x2",mx); xh.setAttribute("visibility","visible");
+      tip.innerHTML=h; tip.style.display="block"; tip.style.left=(ev.pageX+12)+"px"; tip.style.top=(ev.pageY-10)+"px"; };
+    s.onmouseleave=()=>{ tip.style.display="none"; const xh=s.querySelector("#xh"); if(xh) xh.setAttribute("visibility","hidden"); }; };
+  if(!box._ro){ box._ro=new ResizeObserver(()=>box._d&&box._d()); box._ro.observe(s); } box._d(); }
+function scatterChart(box,series,o){ const s=svgIn(box);
+  box._d=()=>{ const W=s.clientWidth,H=s.clientHeight; if(!W) return; const pd={l:52,r:14,t:24,b:40}; const all=series.flatMap(x=>x.pts); if(!all.length){s.innerHTML="";return;}
+    const pad=(a,b)=>{const d=(b-a)||1;return[a-d*.08,b+d*.08]}; const [x0,x1]=pad(Math.min(...all.map(p=>p[0])),Math.max(...all.map(p=>p[0]))); const [y0,y1]=pad(Math.min(...all.map(p=>p[1])),Math.max(...all.map(p=>p[1])));
+    const X=v=>pd.l+(W-pd.l-pd.r)*(v-x0)/(x1-x0), Y=v=>H-pd.b-(H-pd.t-pd.b)*(v-y0)/(y1-y0);
+    let g=ejes(W,H,pd,x0,x1,y0,y1,v=>nf(v,1),o.yl); g+=`<text x="${(W+pd.l)/2}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--ink2)">${esc(o.xl)}</text>`;
+    if(x0<0&&x1>0) g+=`<line x1="${X(0)}" x2="${X(0)}" y1="${pd.t}" y2="${H-pd.b}" stroke="var(--ink2)" stroke-dasharray="3 3"/>`; if(y0<0&&y1>0) g+=`<line x1="${pd.l}" x2="${W-pd.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink2)" stroke-dasharray="3 3"/>`;
+    for(const se of series) g+=se.pts.map(p=>`<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="5" fill="${se.c}" fill-opacity=".8" stroke="var(--card)" stroke-width="1.5"><title>${esc(se.n)}: ${nf(p[0],1)} % unidades → ${nf(p[1],1)} % energía</title></circle>`).join("");
+    s.innerHTML=g; };
+  if(!box._ro){ box._ro=new ResizeObserver(()=>box._d&&box._d()); box._ro.observe(s); } box._d(); }
+function histChart(box,vals,color,x0,x1,label){ const s=svgIn(box);
+  box._d=()=>{ const W=s.clientWidth,H=s.clientHeight; if(!W) return; const pd={l:40,r:10,t:24,b:28}, nb=18, bw=(x1-x0)/nb||1, cnt=new Array(nb).fill(0);
+    for(const v of vals) cnt[Math.min(nb-1,Math.max(0,Math.floor((v-x0)/bw)))]++;
+    const y1=Math.max(1,...cnt)*1.15, X=v=>pd.l+(W-pd.l-pd.r)*(v-x0)/(x1-x0), Y=v=>H-pd.b-(H-pd.t-pd.b)*v/y1;
+    let g=ejes(W,H,pd,x0,x1,0,y1,v=>nf(v,1),label);
+    cnt.forEach((c,i)=>{ if(!c) return; const xa=X(x0+i*bw)+1, xb=X(x0+(i+1)*bw)-1, y=Y(c); g+=`<path d="M${xa},${H-pd.b}V${y+3}q0,-3 3,-3H${xb-3}q3,0 3,3V${H-pd.b}Z" fill="${color}"><title>${nf(x0+i*bw,1)} a ${nf(x0+(i+1)*bw,1)}: ${c} corridas</title></path>`; });
+    s.innerHTML=g; };
+  if(!box._ro){ box._ro=new ResizeObserver(()=>box._d&&box._d()); box._ro.observe(s); } box._d(); }
+function barras(pares, unidad, dec=1){ const mx=Math.max(0.001,...pares.flatMap(p=>[p[1],p[2]??0]));
+  return pares.map(([n,a,b])=>`<div class="b"><span>${esc(n)}</span><div><div class="tr"><div class="fl" style="width:${a/mx*100}%"></div></div>${b!=null?`<div class="tr" style="margin-top:2px"><div class="fl" style="width:${b/mx*100}%;background:var(--s2)"></div></div>`:""}</div><span class="n" style="text-align:right">${nf(a,dec)}${b!=null?"<br>"+nf(b,dec):""} ${esc(unidad)}</span></div>`).join(""); }
+
+/* ── 4 Pronóstico ── */
+function renderPron(){
+  const pn=PN(), w=semana(), pr=w.proc; $("#pI").value=pn.inicio; $("#pH").value=pn.H; $("#pN").value=pn.n; $("#pA").value=pn.ajuste; $("#pS").value=pn.seed; $("#pT").value=S.tarifa;
+  const dif=w.EP.kwh-w.ER.kwh, difp=w.ER.kwh?dif/w.ER.kwh*100:0;
+  $("#pKpis").innerHTML=[[f0(w.uP),"Unidades planificadas (semana)"],[f0(w.uR),"Unidades de demanda real"],[w.mape!=null?nf(w.mape*100,1)+" %":"—","Error histórico del pronóstico (MAPE)"],[f0(w.EP.kwh)+" kWh","Energía planificada"],[f0(w.ER.kwh)+" kWh","Energía necesaria con la demanda real"],[(dif>=0?"+":"")+f0(dif)+" kWh",(dif>=0?"Energía de más por sobreproducción":"Energía que faltó planificar")+" ("+(difp>=0?"+":"")+nf(difp,1)+" %)"],[nf(w.uP?w.EP.kwh/w.uP:0,3)+" kWh","Energía por unidad planificada"],["Q "+f0(w.EP.kwh*S.tarifa),"Costo energético semanal"]].map(([b,s])=>`<div class="card kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+  const H=pn.H, hs=[]; for(let k=0;k<H;k++){ hs.push([k+1, pr.productos.reduce((a,p)=>a+(w.pr[p.id].sem[k]||0),0)]); }
+  lineChart($("#pFig"),[{n:"Historial",c:"var(--s1)",pts:hs,dots:true},{n:"Pronóstico",c:"var(--s1)",pts:[[H,hs[H-1][1]],[H+1,w.uP]],dash:true,dots:true},{n:"Demanda real",c:"var(--s2)",pts:[[H+1,w.uR]],line:false,dots:true}],{x0:1,x1:H+1,yl:"unidades por semana",xf:v=>{const k=Math.round(v);return ddmm(masDias(pn.inicio,(k-H-1)*7));},u:"unid.",dec:0});
+  const ids=Object.keys(w.EP.porMaq); $("#pBars").innerHTML=barras(ids.sort((a,b)=>w.EP.porMaq[b]-w.EP.porMaq[a]).map(id=>[nomM(id),w.EP.porMaq[id],w.ER.porMaq[id]||0]),"kWh");
+  const fams=pr.familias.slice().sort((a,b)=>a.orden-b.orden), D=pr.dias;
+  $("#tPron").innerHTML=`<thead><tr><th>Producto</th><th class="n">Prom. hist./sem.</th><th class="n">Pronóstico/sem.</th>${D.map((d,i)=>`<th class="n">Plan<br>${diaLbl(i)}</th>`).join("")}${D.map((d,i)=>`<th class="n">Real<br>${diaLbl(i)}</th>`).join("")}<th class="n">Plan − real</th><th class="n">kWh plan</th></tr></thead><tbody>${fams.map(f=>`<tr class="fam"><td colspan="${4+2*D.length+1}">${esc(f.nombre)}</td></tr>`+pr.productos.filter(p=>p.fam===f.id).map(p=>{
+    const x=w.pr[p.id], avg=x.sem.length?x.sem.reduce((a,b)=>a+b,0)/x.sem.length:0, up=w.plan[p.id].reduce((a,b)=>a+b,0), ur=w.real[p.id].reduce((a,b)=>a+b,0);
+    return `<tr><td>${esc(p.nombre)}</td><td class="n">${f0(avg)}</td><td class="n">${f0(x.Fa)}</td>${w.plan[p.id].map(v=>`<td class="n">${f0(v)}</td>`).join("")}${D.map((_,d)=>{const u=(pn.real[p.id]||[])[d];return `<td class="n"><input type="number" min="0" data-rp="${esc(p.id)}" data-d="${d}" value="${u===""||u==null?"":u}" placeholder="${w.realSim[p.id][d]}" aria-label="Demanda real ${esc(p.nombre)} ${diaLbl(d)}" style="width:64px"></td>`}).join("")}<td class="n">${up-ur>=0?"+":""}${f0(up-ur)}</td><td class="n">${nf(w.EP.porProd[p.id]||0,1)}</td></tr>`; }).join("")).join("")}</tbody>`;
+  $("#tCap").innerHTML=`<thead><tr><th>Máquina</th><th class="n">Min necesarios</th><th class="n">Min disponibles</th><th>Utilización</th><th class="n">Instaladas</th><th class="n">Necesarias</th></tr></thead><tbody>${w.cap.map((c,i)=>`<tr><td>${esc(nomM(c.id))}${i===0?' <span class="q E">cuello de botella</span>':""}</td><td class="n">${f0(c.req)}</td><td class="n">${f0(c.disp)}</td><td><div class="util ${c.util>0.85?"alto":""}"><i style="width:${Math.min(100,c.util*100)}%"></i></div><span class="note">${isFinite(c.util)?nf(c.util*100,0)+" %":"sin máquina"}</span></td><td class="n">${c.qty}</td><td class="n">${c.necesarias}</td></tr>`).join("")}</tbody>`;
+  $("#tCap").insertAdjacentHTML("afterend","");
+  $("#tDias").innerHTML=`<thead><tr><th>Día</th><th class="n">kWh plan</th><th class="n">kWh real</th><th class="n">Termina (plan)</th><th class="n">Pico kW</th></tr></thead><tbody>${D.map((d,i)=>{const a=w.EP.dias[i],b=w.ER.dias[i];const h=a.fin/60;return `<tr><td>${diaLbl(i)}</td><td class="n">${nf(a.kwh)}</td><td class="n">${nf(b.kwh)}</td><td class="n">${String(Math.floor(h)%24).padStart(2,"0")}:${String(Math.round(h%1*60)%60).padStart(2,"0")}${h>=24?" (+1 día)":""}</td><td class="n">${nf(a.pico)}</td></tr>`}).join("")}</tbody>`;
+  const U=w.EP.porMaqT, idsU=P().map(x=>x.id).filter(id=>U[id]);
+  $("#tUso").innerHTML=`<thead><tr><th>Máquina</th><th class="n">Horario</th><th class="n">h encendida</th><th class="n">h produciendo</th><th class="n">h en espera</th><th class="n">h precalentando</th><th class="n">Arranques</th><th>Utilización</th><th class="n">h fuera de horario</th><th class="n">kWh</th></tr></thead><tbody>${idsU.map(id=>{const x=U[id], s=P().find(y=>y.id===id).sim, ut=x.minEnc?x.minCarga/x.minEnc:0; return `<tr><td>${esc(nomM(id))}</td><td class="n">${s.regla==="24h"?"24 h":(s.hIni??"")+" a "+(s.hFin??"")+" h"}</td><td class="n">${nf(x.minEnc/60)}</td><td class="n">${nf(x.minCarga/60)}</td><td class="n">${nf(x.minEspera/60)}</td><td class="n">${nf(x.minPrecal/60)}</td><td class="n">${f0(x.arranques)}</td><td><div class="util"><i style="width:${Math.min(100,ut*100)}%"></i></div><span class="note">${nf(ut*100,0)} %</span></td><td class="n">${nf(x.fuera/60)}</td><td class="n">${nf(x.kwh)}</td></tr>`}).join("")}</tbody>`;
+  renderDb();
+}
+function setPN(k,v){ PN()[k]=v; invalidar(); save(); renderTodo(); }
+$("#pI").onchange=e=>{ if(!e.target.value) return; setPN("inicio",lunesDe(e.target.value)); };
+$("#pH").onchange=e=>setPN("H",Math.max(4,Math.min(52,e.target.value|0)));
+$("#pN").onchange=e=>setPN("n",Math.max(1,Math.min(12,e.target.value|0)));
+$("#pA").onchange=e=>setPN("ajuste",+e.target.value||0);
+$("#pS").onchange=e=>setPN("seed",e.target.value|0);
+$("#pT").onchange=e=>{ S.tarifa=Math.max(0,+e.target.value||0); save(); renderTodo(); };
+$("#pNew").onclick=()=>setPN("seed",(PN().seed|0)+1);
+$("#tPron").addEventListener("change",e=>{ const t=e.target; if(!t.dataset.rp) return; const pn=PN(); const a=pn.real[t.dataset.rp]||(pn.real[t.dataset.rp]=["","","","","",""]); a[+t.dataset.d]=t.value===""?"":Math.max(0,Math.round(+t.value)); invalidar(); save(); renderTodo(); });
+$("#pRealAdd").onclick=()=>{ const pr=PR(), pn=PN(); const ini=pn.inicio, fin=iso(masDias(ini,pr.dias.length-1));
+  formulario("Agregar o editar demanda real",[{k:"p",l:"Producto",tipo:"sel",op:pr.productos.map(p=>[p.id,p.nombre]),full:true},{k:"f",l:"Fecha",tipo:"date",v:ini,min:ini,max:fin,req:true},{k:"c",l:"Cantidad real vendida o pedida",tipo:"number",req:true}],
+  o=>{ const d=Math.round((deIso(o.f)-deIso(ini))/864e5); if(d<0||d>=pr.dias.length){ $("#ferr").textContent=`Elija una fecha de la semana planificada (${ddmm(deIso(ini))} al ${ddmm(deIso(fin))}). Para otra semana, cambie la “Semana planificada”.`; return false; }
+    if(o.c<0){ $("#ferr").textContent="La cantidad no puede ser negativa."; return false; }
+    const a=pn.real[o.p]||(pn.real[o.p]=pr.dias.map(()=>"")); a[d]=Math.round(o.c); invalidar(); }, "El día de la semana se asigna solo según la fecha. El domingo no se produce."); };
+$("#pSave").onclick=()=>{ const w=semana(); formulario("Guardar semana en la base de datos",[{k:"sem",l:"Nombre de la semana",v:"Semana del "+ddmm(deIso(PN().inicio))+" al "+ddmm(masDias(PN().inicio,PR().dias.length-1)),req:true,full:true},{k:"nota",l:"Nota",full:true}],
+  o=>{ S.db.push({fecha:iso(new Date()),esc:S.esc,sem:o.sem,inicio:PN().inicio,nota:o.nota,uPlan:w.uP,uReal:w.uR,kwhPlan:+w.EP.kwh.toFixed(2),kwhReal:+w.ER.kwh.toFixed(2),difKwh:+(w.EP.kwh-w.ER.kwh).toFixed(2),difPct:+((w.EP.kwh-w.ER.kwh)/w.ER.kwh*100).toFixed(2),mape:w.mape!=null?+(w.mape*100).toFixed(2):"",kwhUnid:+(w.EP.kwh/Math.max(1,w.uP)).toFixed(4),pico:+w.EP.pico.toFixed(2),costo:+(w.EP.kwh*S.tarifa).toFixed(2),tarifa:S.tarifa,cuello:w.cap[0]?w.cap[0].id:"",util:w.cap[0]?+(w.cap[0].util*100).toFixed(1):"",n:PN().n,ajuste:PN().ajuste,estimados:+(w.df.p*100).toFixed(1)}); }); };
+const DBH=[["fecha","Guardado"],["esc","Escenario"],["sem","Semana"],["inicio","Lunes de la semana"],["uPlan","Unid. plan"],["uReal","Unid. real"],["kwhPlan","kWh plan"],["kwhReal","kWh real"],["difKwh","Dif. kWh"],["difPct","Dif. %"],["mape","MAPE %"],["kwhUnid","kWh/unid."],["pico","Pico kW"],["costo","Costo Q"],["cuello","Cuello"],["util","Util. %"],["n","Prom. móvil"],["ajuste","Ajuste %"],["estimados","% estimados"],["nota","Nota"]];
+function renderDb(){ $("#tDb").innerHTML= S.db.length? `<thead><tr>${DBH.map(h=>`<th>${h[1]}</th>`).join("")}<th></th></tr></thead><tbody>${S.db.map((r,i)=>`<tr>${DBH.map(([k])=>`<td class="${typeof r[k]==="number"?"n":""}">${esc(k==="esc"?ESCENARIOS[r[k]].nombre:k==="cuello"?nomM(r[k]):r[k])}</td>`).join("")}<td><button class="btn sm ic" data-dbd="${i}" aria-label="Eliminar">✕</button></td></tr>`).join("")}</tbody>` : `<tbody><tr><td class="note">Aún no hay semanas guardadas. Use “Guardar semana en la base de datos”.</td></tr></tbody>`; }
+$("#tDb").addEventListener("click",e=>{ const b=e.target.closest("[data-dbd]"); if(!b) return; const r=S.db[+b.dataset.dbd]; confirmar("Eliminar semana",`¿Seguro que quiere eliminar “${esc(r.sem)}” de la base de datos? Esta acción no se puede deshacer.`,"Eliminar",()=>{ S.db.splice(+b.dataset.dbd,1); save(); renderDb(); renderPies(); }); });
+$("#dbCopy").onclick=()=>copiar(toCSV([DBH.map(h=>h[0]),...S.db.map(r=>DBH.map(([k])=>r[k]))]),$("#dbCopy"));
+$("#dbClr").onclick=()=>{ if(!S.db.length) return; confirmar("Vaciar la base de datos",`¿Seguro que quiere eliminar las ${S.db.length} semanas guardadas de todos los escenarios? Esta acción no se puede deshacer. Si las necesita, copie antes el CSV.`,"Vaciar",()=>{ S.db=[]; save(); renderDb(); }); };
+
+/* ── 5 Operación (plan del día, plan de la semana o manual) ── */
+let M={units:[],t:0,run:true,kwh:0,peak:0,hist:[],log:[],acc:0,accN:0,lastMin:-1,peakT:null};
+const hhmm=t=>{t=((t%86400)+86400)%86400;const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=Math.floor(t%60);return [h,m,s].map(v=>String(v).padStart(2,"0")).join(":")};
+function mBuild(){
+  const modo=$("#mMode").value, pr=PR(); $("#mDay").innerHTML=pr.dias.map((d,i)=>`<option value="${i}">${diaLbl(i)}</option>`).join(""); if(M.day!=null&&M.day<pr.dias.length) $("#mDay").value=M.day;
+  $("#mDay").disabled=modo!=="plan";
+  const day=+$("#mDay").value||0; const run=M.run;
+  M={units:[],t:(ESCENARIOS[S.esc].inicio-0.75)*3600,run,kwh:0,peak:0,hist:[],log:[],acc:0,accN:0,lastMin:-1,peakT:null,modo,day,d0:modo==="semana"?0:day,kwhDia:[]};
+  if(modo!=="manual"){ const w=semana(), pl=plantaEng(); const dias= modo==="plan"? [day] : pr.dias.map((_,i)=>i); const mapU={}; M.fin=0;
+    for(const d of dias){ const off=(d-dias[0])*1440; const dem=Object.fromEntries(pr.productos.map(p=>[p.id,w.plan[p.id][d]]));
+      const sc=programarDia(pr,pl,dem,t0()); const en=energiaDia(pl,sc,S.esc,true); M.fin=Math.max(M.fin,sc.fin+off); M.kwhDia.push(en.kwh);
+      for(const sg of en.segs){ const u=mapU[sg.key]||(mapU[sg.key]={key:sg.key,id:sg.id,segs:[]}); for(const g of sg.sg) u.segs.push(Object.assign({},g,{a:g.a+off,b:g.b+off})); } }
+    const ord=Object.fromEntries(P().map((x,i)=>[x.id,i]));
+    for(const k of Object.keys(mapU).sort((x,y)=>ord[mapU[x].id]-ord[mapU[y].id]||x.localeCompare(y))){ const u=mapU[k]; const it=P().find(x=>x.id===u.id); u.segs.sort((x,y)=>x.a-y.a);
+      M.units.push({key:k,m:maqDe(it),name:nomM(u.id)+(it.qty>1?" #"+k.split("#")[1]:""),segs:u.segs,ix:0,st:"off",kw:0,kwh:0}); }
+  } else { for(const it of P()) for(let u=0;u<it.qty;u++) M.units.push({key:it.id+"#"+(u+1),m:maqDe(it),name:nomM(it.id)+(it.qty>1?" #"+(u+1):""),st:"off",tt:0,ph:Math.random(),kw:0,kwh:0}); }
+  $("#mAllOn").disabled=$("#mAllOff").disabled=modo!=="manual";
+  $("#units").innerHTML=M.units.map((u,i)=>`<div class="unit" id="u${i}"><div class="hd"><span class="led"></span><span>${esc(u.name)}</span></div><div class="kw">0,00 kW</div><div class="st">Apagada</div>${modo==="manual"?`<div class="bt"><button class="btn" data-u="${i}" data-a="on">Encender</button><button class="btn" data-u="${i}" data-a="ld">Esperar</button><button class="btn" data-u="${i}" data-a="off">Apagar</button></div>`:""}</div>`).join("");
+  mDraw();
+}
+function evento(u,txt){ M.log.unshift([diaActual(),hhmm(M.t),u.name,txt]); if(M.log.length>3000) M.log.pop(); }
+const diaActual=()=>{ const k=Math.floor(M.t/86400); const d=(M.d0||0)+k; return d<PR().dias.length? diaLbl(d) : ""; };
+function mAct(i,a){ const u=M.units[i], s=u.m.sim;
+  if(a==="on"&&u.st==="off"){ if(s.precal>0){u.st="precal";u.tt=s.precal*60;evento(u,"Encendida → precalentamiento");} else {u.st="arranque";u.tt=Math.max(s.t,0.01);evento(u,"Encendida → arranque");} }
+  else if(a==="ld"&&(u.st==="carga"||u.st==="espera")){ u.st=u.st==="carga"?"espera":"carga"; evento(u,u.st==="carga"?"Produciendo":"En espera"); }
+  else if(a==="off"&&u.st!=="off"){ u.st="off"; evento(u,"Apagada"); } }
+$("#units").addEventListener("click",e=>{ const b=e.target.closest("[data-u]"); if(b) mAct(+b.dataset.u,b.dataset.a); });
+const ciclicaM=u=>["24h","turno"].includes(u.m.sim.regla);
+function potManual(u){ const s=u.m.sim; switch(u.st){ case "off":return 0; case "arranque":return s.k*s.P; case "precal":return s.P;
+  case "carga": if(ciclicaM(u)){ const per=(s.periodo||30)*60; return ((M.t/per+u.ph)%1)<(s.ciclo||.4)? (s.fc||1)*s.P:0; } return (s.fc||1)*s.P;
+  case "espera": return s.esp||0; } return 0; }
+function mStep(dt){ let tot=0, extra=0; const tm=(M.t+dt)/60;
+  for(const u of M.units){
+    if(M.modo!=="manual"){ const sg=u.segs; let st="off",kw=0;
+      while(u.ix<sg.length && sg[u.ix].b<=tm){ const g=sg[u.ix]; if(g.st==="arranque"){ extra=Math.max(extra,g.kw-(u.m.sim.fc||0)*u.m.sim.P); evento(u,"Arranque"); } u.ix++; }
+      const g=sg[u.ix]; if(g && g.a<=tm){ st=g.st; kw=g.kw; if(st==="arranque"){ extra=Math.max(extra,g.kw); st="carga"; kw=(u.m.sim.fc||0)*u.m.sim.P; } }
+      if(st!==u.st){ evento(u,ESTADO[st]||st); u.st=st; } u.kw=kw; }
+    else { if(u.st==="arranque"||u.st==="precal"){ u.tt-=dt; if(u.tt<=0){ u.st="carga"; evento(u,"Produciendo"); } } u.kw=potManual(u); }
+    u.kwh+=u.kw*dt/3600; tot+=u.kw; }
+  M.kwh+=tot*dt/3600; if(tot+extra>M.peak){ M.peak=tot+extra; M.peakT=M.t; } M.acc+=tot*dt; M.accN+=dt; M.t+=dt;
+  const mi=Math.floor(M.t/60); if(mi!==M.lastMin){ if(M.accN>0) M.hist.push([M.t,M.acc/M.accN]); if(M.hist.length>12000) M.hist.shift(); M.acc=0; M.accN=0; M.lastMin=mi; }
+  if(M.modo!=="manual" && M.fin && M.t/60>M.fin+30){ M.run=false; $("#mRun").textContent="Reanudar"; evento({name:"Planta"},M.modo==="semana"?"Fin de la semana planificada":"Fin del día planificado"); } }
+let last=performance.now(), dAcc=0;
+function loop(now){ const dtr=Math.min(0.25,(now-last)/1000); last=now;
+  if(M.run && $("#v-manual").classList.contains("on")){ const spd=+$("#spd").value; let sim=dtr*spd; const paso=M.modo==="manual"?0.5:Math.max(0.5,spd/240);
+    while(sim>0 && M.run){ const d=Math.min(paso,sim); mStep(d); sim-=d; } dAcc+=dtr; if(dAcc>0.2){ dAcc=0; mDraw(); } }
+  requestAnimationFrame(loop); }
+function mDraw(){ $("#clk").textContent=(M.modo==="manual"?"":diaActual()+" · ")+hhmm(M.t); const now=M.units.reduce((a,u)=>a+u.kw,0);
+  const finTxt=M.modo==="manual"||!M.fin?"—":(M.modo==="semana"?diaLbl(Math.min(PR().dias.length-1,Math.floor(M.fin/1440)))+" ":"")+hhmm(M.fin*60).slice(0,5);
+  $("#mKpis").innerHTML=[[nf(now,2)+" kW","Demanda instantánea"],[nf(M.kwh,2)+" kWh","Energía acumulada"],[nf(M.peak,2)+" kW","Pico instantáneo"+(M.peakT!=null?" ("+hhmm(M.peakT).slice(0,5)+")":"")],["Q "+nf(M.kwh*S.tarifa,2),"Costo acumulado"],[finTxt,M.modo==="semana"?"Fin de la semana":"Fin del plan"]].map(([b,s])=>`<div class="card kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+  M.units.forEach((u,i)=>{ const el=$("#u"+i); if(!el) return; el.querySelector(".led").className="led "+u.st; el.querySelector(".kw").textContent=nf(u.kw,2)+" kW"; el.querySelector(".st").textContent=(ESTADO[u.st]||u.st)+" · "+nf(u.kwh,2)+" kWh"; const b=el.querySelector("[data-a=ld]"); if(b) b.textContent=u.st==="espera"?"Producir":"Esperar"; });
+  $("#tLog").innerHTML="<thead><tr><th>Día</th><th>Hora</th><th>Máquina</th><th>Evento</th></tr></thead><tbody>"+M.log.slice(0,150).map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${r[1]}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("")+"</tbody>";
+  lineChart($("#mFig"),[{n:"Demanda",c:"var(--s1)",pts:M.hist.map(([t,v])=>[t/3600,v])}],{yl:"kW",peak:M.peak,xf:h=>(M.modo==="semana"?PR().dias[Math.min(PR().dias.length-1,Math.max(0,Math.floor(h/24)))]+" ":"")+hhmm(h*3600).slice(0,5),u:"kW",dec:2}); }
+$("#mRun").onclick=()=>{ M.run=!M.run; $("#mRun").textContent=M.run?"Pausar":"Reanudar"; };
+$("#mAllOn").onclick=()=>M.units.forEach((_,i)=>mAct(i,"on"));
+$("#mAllOff").onclick=()=>M.units.forEach((_,i)=>mAct(i,"off"));
+$("#mReset").onclick=mBuild; $("#mMode").onchange=mBuild; $("#mDay").onchange=e=>{ M.day=+e.target.value; mBuild(); };
+$("#mCopy").onclick=()=>copiar(toCSV([["dia","hora","maquina","evento"],...M.log.slice().reverse()]),$("#mCopy"));
+
+/* ── 6 Lotes ── */
+function cfgLote(){ return {nComp:Math.max(1,+$("#nC").value|0),nPar:Math.max(0,+$("#nP").value|0),seed:+$("#sd").value|0,modo:$("#mdF").value,tarifa:S.tarifa,H:PN().H,n:PN().n,ajuste:(PN().ajuste||0)/100}; }
+function correr(e){ const pn=S.pron[e]; const c=cfgLote(); c.H=pn.H; c.n=pn.n; c.ajuste=(pn.ajuste||0)/100; const r=ejecutarLote2(e,PC(e),plantaEng(e),c,ctx); r.ver=S.ver; r.cfg=c; LOTE[e]=r; }
+$("#bRun").onclick=()=>{ correr(S.esc); renderLotes(); };
+$("#bRun3").onclick=()=>{ for(const e of ESCS) correr(e); renderLotes(); };
+function resumen(e){ const R=LOTE[e], C=R.runs.filter(r=>r.tipo==="Completa"), Pp=R.runs.filter(r=>r.tipo==="Parcial");
+  return {R,C,Pp,kP:estad(C.map(r=>r.kwhPlan)),kR:estad(C.map(r=>r.kwhReal)),dif:estad(C.map(r=>r.difPct)),eu:estad(C.map(r=>r.errUnid)),err:estad(Pp.map(r=>Math.abs(r.errPct))),pico:estad(C.map(r=>r.pico)),ku:estad(C.map(r=>r.kwhUnid))}; }
+const RH=["escenario","corrida","tipo","par","semilla","unidades_plan","unidades_real","sobreproduccion","faltante","error_unidades_pct","kWh_plan","kWh_real","dif_kWh","dif_energia_pct","kWh_por_unidad","pico_kW","costo_Q","cuello_botella","util_cuello_pct","datos_ocultos","error_parcial_pct"];
+function csvLote(es){ const ids=[...new Set(es.flatMap(e=>Object.keys(LOTE[e].runs[0].porMaq)))];
+  return toCSV([[...RH,...ids.map(i=>"kWh_"+i)],...es.flatMap(e=>LOTE[e].runs.map(r=>[ESCENARIOS[e].nombre,r.n,r.tipo,r.par,r.seed,r.uPlan,r.uReal,r.sobre,r.falta,r.errUnid.toFixed(2),r.kwhPlan.toFixed(2),r.kwhReal.toFixed(2),r.difKwh.toFixed(2),r.difPct.toFixed(2),r.kwhUnid.toFixed(4),r.pico.toFixed(2),r.costo.toFixed(2),r.cuello,r.utilCuello.toFixed(1),r.faltan,r.errPct!=null?r.errPct.toFixed(2):"",...ids.map(i=>(r.porMaq[i]||0).toFixed(3))]))]); }
+function renderDF(){ const w=semana(); $("#dfNota").innerHTML=`Proporción real de datos faltantes en este escenario: <b>${nf(w.df.p*100,1)} %</b> (${w.df.est} de ${w.df.tot} parámetros de máquina son estimados). En las corridas parciales esos datos se ocultan y el simulador los reemplaza con valores típicos por tipo de máquina.`;
+  $("#tDF").innerHTML=`<thead><tr><th>Máquina</th><th>Dato</th><th>Fuente</th></tr></thead><tbody>${w.df.det.map(d=>`<tr><td>${esc(nomM(d.id))}</td><td>${esc(CAMPOS2_NOM[d.campo])}</td><td><span class="q ${d.q}">${d.q}</span></td></tr>`).join("")}</tbody>`; }
+function renderLotes(){ renderDF(); const hechos=Object.keys(LOTE); if(!hechos.length) return; const e=LOTE[S.esc]?S.esc:hechos[0]; const x=resumen(e), R=x.R;
+  const comp=hechos.length>1?`<div class="card"><h3>Comparación entre escenarios</h3><div class="scroll"><table><thead><tr><th>Escenario</th><th class="n">kWh/semana plan</th><th class="n">kWh/semana real</th><th class="n">Dif. energía (media ± DE)</th><th class="n">Error de unidades</th><th class="n">kWh por unidad</th><th class="n">Error por datos faltantes</th><th class="n">% estimados</th></tr></thead><tbody>${hechos.map(k=>{const y=resumen(k);return `<tr><td>${esc(ESCENARIOS[k].nombre)}</td><td class="n">${f0(y.kP.mean)}</td><td class="n">${f0(y.kR.mean)}</td><td class="n">${nf(y.dif.mean,2)} ± ${nf(y.dif.sd,2)} %</td><td class="n">${nf(y.eu.mean,1)} %</td><td class="n">${nf(y.ku.mean,3)}</td><td class="n">${y.err.n?nf(y.err.mean,1)+" %":"—"}</td><td class="n">${nf(LOTE[k].df.p*100,1)} %</td></tr>`}).join("")}</tbody></table></div></div>`:"";
+  const maq=Object.keys(R.runs[0].porMaq).map(id=>[nomM(id),estad(x.C.map(r=>r.porMaq[id]||0)).mean,x.Pp.length?estad(x.Pp.map(r=>r.porMaq[id]||0)).mean:null]).sort((a,b)=>b[1]-a[1]);
+  $("#lRes").innerHTML=`<h2>Resultados · ${esc(ESCENARIOS[e].nombre)} · ${R.ver==="mejora"?"versión mejorada":"versión teórica"} <span class="note">(${x.C.length} completas, ${x.Pp.length} parciales, semilla ${R.cfg.seed}, ${R.cfg.modo==="real"?"datos estimados ocultos":"datos ocultos al azar"})</span></h2>
+  <div class="kpis">${[[f0(x.kP.mean)+" kWh","Energía planificada por semana"],[f0(x.kR.mean)+" kWh","Energía necesaria con la demanda real"],[(x.dif.mean>=0?"+":"")+nf(x.dif.mean,2)+" %","Diferencia media planificado vs. real"],[nf(x.eu.mean,1)+" %","Error medio del pronóstico (unidades)"],[nf(x.ku.mean,3)+" kWh","Energía por unidad"],[x.err.n?nf(x.err.mean,1)+" %":"—","Error por datos faltantes"]].map(([b,s])=>`<div class="card kpi"><b>${b}</b><span>${s}</span></div>`).join("")}</div>
+  ${comp}
+  <div class="grid2"><div class="card"><h3>Error del pronóstico contra diferencia de energía</h3><p class="note">Cada punto es una semana. Si el plan produce más unidades que la demanda real (derecha), se consume más energía de la necesaria (arriba).</p><div class="fig" id="lSc"></div></div>
+  <div class="card"><h3>Diferencia de energía planificado vs. real</h3><div class="fig sm" id="lHi"></div><h3 style="margin-top:10px">Error por datos faltantes (parciales vs. completas)</h3><div class="fig sm" id="lHe"></div></div></div>
+  <div class="card"><h3>Energía media por máquina (kWh/semana)</h3><div class="legend"><span><i style="background:var(--s1)"></i>Completas</span><span><i style="background:var(--s2)"></i>Parciales</span></div><div class="bars">${barras(maq,"kWh")}</div></div>
+  <div class="card"><div class="row between"><h3>Tabla de corridas</h3><div class="row"><button class="btn sm" id="cp1">Copiar CSV (escenario)</button><button class="btn sm" id="cp2">Copiar CSV (todos)</button></div></div>
+  <div class="scroll" style="max-height:420px;overflow:auto"><table><thead><tr><th class="n">#</th><th>Tipo</th><th class="n">Unid. plan</th><th class="n">Unid. real</th><th class="n">Error unid.</th><th class="n">kWh plan</th><th class="n">kWh real</th><th class="n">Dif. %</th><th class="n">kWh/unid.</th><th class="n">Pico kW</th><th>Cuello</th><th class="n">Datos ocultos</th><th class="n">Error parcial</th></tr></thead><tbody>${R.runs.map(r=>`<tr><td class="n">${r.n}</td><td>${r.tipo}</td><td class="n">${f0(r.uPlan)}</td><td class="n">${f0(r.uReal)}</td><td class="n">${nf(r.errUnid,1)} %</td><td class="n">${nf(r.kwhPlan)}</td><td class="n">${nf(r.kwhReal)}</td><td class="n">${r.difPct>=0?"+":""}${nf(r.difPct,2)}</td><td class="n">${nf(r.kwhUnid,3)}</td><td class="n">${nf(r.pico)}</td><td>${esc(nomM(r.cuello).split(" ")[0])} ${nf(r.utilCuello,0)} %</td><td class="n">${r.tipo==="Parcial"?r.faltan:"—"}</td><td class="n">${r.errPct!=null?(r.errPct>=0?"+":"")+nf(r.errPct,1)+" %":"—"}</td></tr>`).join("")}</tbody></table></div></div>`;
+  scatterChart($("#lSc"),[{n:"Semana",c:"var(--s1)",pts:x.C.map(r=>[r.sesgoUnid,r.difPct])}],{xl:"Unidades planificadas vs. reales (%)",yl:"Energía planificada vs. real (%)"});
+  const dv=x.C.map(r=>r.difPct); histChart($("#lHi"),dv,"var(--s1)",Math.floor(Math.min(...dv)),Math.ceil(Math.max(...dv))+0.001,"n.º de semanas");
+  if(x.Pp.length){ const ev=x.Pp.map(r=>r.errPct); histChart($("#lHe"),ev,"var(--s2)",Math.floor(Math.min(...ev)),Math.ceil(Math.max(...ev))+0.001,"n.º de semanas"); }
+  $("#cp1").onclick=()=>copiar(csvLote([e]),$("#cp1")); $("#cp2").onclick=()=>copiar(csvLote(hechos),$("#cp2")); }
+
+/* ── 7 Fichas ── */
+function renderFichas(){
+  const dl=rows=>"<dl>"+rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}${r[2]&&r[2]!=="—"?` <span class="q ${r[2]}">${r[2]}</span>`:""}</dd>`).join("")+"</dl>";
+  const sec={"Identificación":"ident","Características eléctricas":"elec","Datos de operación":"oper","Datos de producción":"prod"};
+  $("#fichas").innerHTML=MAQ2.filter(m=>m.esc===S.esc).map(m=>{ const us=S.notas.fichas[m.id]||[];
+    const usr=s=>{ const l=us.map((u,i)=>[u,i]).filter(([u])=>u.sec===s); return l.length?`<dl>${l.map(([u,i])=>`<dt>${esc(u.dato)}</dt><dd>${esc(u.valor)} ${esc(u.unidad)} <span class="q U">U</span> ${u.url?`<a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.fuente||"fuente")}</a>`:esc(u.fuente)} <button class="btn sm ic" data-fe2="${esc(m.id)}" data-i="${i}" aria-label="Editar">✎</button> <button class="btn sm ic" data-fd2="${esc(m.id)}" data-i="${i}" aria-label="Eliminar">✕</button></dd>`).join("")}</dl>`:""; };
+    return `<article class="card ficha"><div class="row between"><span class="note">${esc(m.id)}</span><button class="btn sm" data-fa="${esc(m.id)}">Agregar dato</button></div><h3>${esc(m.nombre)}</h3><div class="note">${esc(m.fabricante)} · ${esc(m.modelo)}</div>
+    ${SECC_F.map(s=>`<h4>${s}</h4>${dl(m[sec[s]])}${usr(s)}`).join("")}
+    <h4>Referencias</h4><ol>${m.refs.map(r=>`<li><a href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.t)}</a> <span class="q ${r.k}">${r.k}</span></li>`).join("")}</ol></article>`; }).join("");
+}
+function formFicha(id,i){ const l=S.notas.fichas[id]||(S.notas.fichas[id]=[]); const u=i==null?{sec:SECC_F[1],dato:"",valor:"",unidad:"",fuente:"",url:""}:l[i];
+  formulario((i==null?"Agregar dato a ":"Editar dato de ")+nomM(id),[{k:"sec",l:"Sección",tipo:"sel",op:SECC_F.map(s=>[s,s]),v:u.sec},{k:"dato",l:"Dato",v:u.dato,req:true},{k:"valor",l:"Valor",v:u.valor,req:true},{k:"unidad",l:"Unidad",v:u.unidad},{k:"fuente",l:"Fuente",v:u.fuente,req:true},{k:"url",l:"Enlace (URL)",v:u.url,full:true}],
+  o=>{ if(o.url && !/^https?:\/\//i.test(o.url)){ $("#ferr").textContent="El enlace debe empezar con http:// o https://"; return false; } if(i==null) l.push(o); else l[i]=o; }, "Los datos que agregue se marcan como dato del usuario (U) para distinguirlos de los publicados por el fabricante."); }
+$("#fichas").addEventListener("click",e=>{ const b=e.target.closest("[data-fa],[data-fe2],[data-fd2]"); if(!b) return;
+  if(b.dataset.fa) return formFicha(b.dataset.fa,null); if(b.dataset.fe2) return formFicha(b.dataset.fe2,+b.dataset.i);
+  const id=b.dataset.fd2, i=+b.dataset.i; confirmar("Eliminar dato",`¿Eliminar “${esc(S.notas.fichas[id][i].dato)}” de la ficha?`,"Eliminar",()=>{ S.notas.fichas[id].splice(i,1); save(); renderFichas(); renderPies(); }); });
+
+/* ── 8 Metodología ── */
+const MSEC=[["m1","1. Qué hace el simulador"],["m2","2. Variables del modelo"],["m3","3. Diagrama de procesos y programación de la producción"],["m4","4. Estados de una máquina"],["m5","5. Cómo se calcula la energía"],["m6","6. Pronóstico de la demanda"],["m7","7. Planificado contra real"],["m8","8. Datos faltantes"],["m9","9. Corridas y resultados"],["m10","10. Calidad de los datos y límites"],["m11","11. Escenario teórico y escenario mejorado"]];
+function renderMetodo(){
+  const nota=s=>S.notas.metodo.map((n,i)=>[n,i]).filter(([n])=>n.sec===s).map(([n,i])=>`<div class="card" style="background:var(--accbg)"><b>${esc(n.titulo)}</b> <span class="q U">U</span><p>${esc(n.texto)}</p>${n.fuente?`<p class="note">Fuente: ${esc(n.fuente)}</p>`:""}<button class="btn sm" data-me="${i}">Editar</button> <button class="btn sm" data-md="${i}">Eliminar</button></div>`).join("");
+  const T={
+  m1:`<p>El simulador estima cuánta energía eléctrica consume una planta pequeña según lo que produce. Se definen las máquinas, el orden del proceso, los productos y su demanda. Con eso el simulador decide qué máquina se enciende, cuánto tiempo trabaja, cuánto espera y cuándo se apaga, y suma la energía de cada momento.</p><p>El enfoque siempre es la energía: cuánta se planificó gastar, cuánta se necesitaba realmente y en qué máquinas se fue.</p>`,
+  m2:`<p><b>Variables de entrada fijas (X).</b> Las define el usuario y no cambian durante una corrida: potencia y demás datos de cada máquina, cantidad de máquinas, diagrama de procesos, familias y su orden, tiempo de cambio de línea, productos con su lote y sus tiempos, parámetros del pronóstico y tarifa.</p><p><b>Variable de entrada aleatoria (X).</b> La demanda diaria de cada producto. Cada día se sortea alrededor de la demanda base, con el patrón de la semana y una variación (por ejemplo ±15 %).</p><p><b>Variables de salida (Y).</b> Plan de producción, tiempo de cada máquina produciendo, en espera y apagada, energía por máquina y total, pico de potencia, energía por unidad, diferencia de energía entre plan y demanda real, costo, y error causado por datos faltantes.</p>`,
+  m3:`<p>El diagrama de procesos es la lista ordenada de operaciones. Cada producto pasa solo por las operaciones donde tiene un tiempo mayor que cero: esa es su <b>ruta</b>.</p><p>La producción del día se divide en <b>lotes</b> (por ejemplo, un carro de horno o un paquete de 20 prendas). Los lotes se ordenan por familia, en el orden de la pestaña Productos. Cada lote recorre su ruta en orden; en cada operación toma la primera máquina libre de ese tipo. Si la máquina venía de otra familia, primero hace el cambio de línea.</p><div class="eq">duración de la operación = tiempo por lote             (si se mide por lote)
+                         = tiempo por unidad × unidades   (si se mide por unidad)</div><p>Ejemplo: un lote de 20 playeras en la overlock, a 3.45 min por prenda, ocupa la máquina 69 minutos.</p><p>La <b>capacidad</b> compara los minutos que cada máquina necesita en el día de mayor plan contra los minutos del turno. La máquina con mayor utilización es el <b>cuello de botella</b>; si pasa de 100 % faltan máquinas.</p>`,
+  m4:`<ul><li><b>Apagada:</b> no consume.</li><li><b>Arranque:</b> unos segundos en que el motor consume más de lo normal (pico de arranque).</li><li><b>Precalentamiento:</b> hornos, cámaras, planchas y prensas consumen su potencia completa hasta llegar a temperatura, antes del primer lote.</li><li><b>Produciendo:</b> la máquina trabaja un lote.</li><li><b>En espera:</b> la máquina sigue encendida pero no está produciendo, por ejemplo mientras llega el siguiente lote o durante un cambio de línea. Es lo que antes llamábamos “vacío”: un motor que gira sin cortar o un horno caliente sin pan adentro.</li></ul><p><b>Regla de apagado:</b> si la espera hasta el siguiente lote es mayor que el tiempo de la columna “Apagar tras”, la máquina se apaga y al volver se registra un nuevo arranque (o precalentamiento). Si es menor, se queda en espera.</p><p><b>Horario productivo:</b> cada máquina tiene una hora de inicio y una de fin. El plan no le asigna operaciones antes de su hora de inicio (el lote espera); si una operación termina después de la hora de fin, ese tiempo se reporta como “fuera de horario”. Mover el horario de una máquina cambia cuándo se enciende, cuánto espera y cuántas veces arranca.</p><p><b>Tiempos de utilización:</b> para cada máquina se reportan las horas encendida, produciendo, en espera y precalentando. La utilización es horas produciendo ÷ horas encendida: una utilización baja indica energía gastada sin producir.</p><p><b>Equipos de apoyo:</b> refrigeradores y congeladores trabajan 24 h por ciclos; el extractor de la panadería funciona mientras el horno está encendido; el colector de polvo funciona mientras cualquier máquina de corte o lijado está encendida; el compresor del taller funciona durante todo el turno por ciclos.</p>`,
+  m5:`<div class="eq">energía (kWh) = potencia (kW) × tiempo (h)
+
+produciendo:       potencia = fracción al producir × potencia nominal
+en espera:         potencia = potencia en espera
+precalentamiento:  potencia = potencia nominal
+arranque (extra):  energía = (pico − fracción) × potencia nominal × segundos ÷ 3 600</div><p>Ejemplo: el horno Revent (39 kW) hornea un carro 18 minutos con fracción 0.6: 0.6 × 39 × 18/60 = 7.0 kWh. Si después espera 20 minutos caliente a 9.75 kW: 9.75 × 20/60 = 3.25 kWh.</p><p>El cálculo se hace minuto a minuto. El <b>pico</b> es la mayor suma de potencias en un instante, incluido el arranque. La <b>energía por unidad</b> es la energía de la semana dividida entre las unidades producidas.</p>`,
+  m6:`<p><b>Historial.</b> Para cada producto se generan varias semanas de demanda pasada (6 días por semana). Cada día: demanda base × factor del día × (1 + variación × número aleatorio normal). Los factores del día reflejan el patrón de la semana; por ejemplo, la panadería vende más el sábado.</p><p><b>Método: promedio móvil.</b> El pronóstico de la próxima semana es el promedio de las últimas n semanas:</p><div class="eq">pronóstico semanal = (semana₁ + semana₂ + … + semanaₙ) ÷ n
+plan del día       = pronóstico semanal × factor del día ÷ suma de factores
+plan ajustado      = plan × (1 + ajuste %)</div><p>Ejemplo: si las últimas 4 semanas de pan francés fueron 5 200, 5 000, 5 400 y 5 100 panes, el pronóstico es 5 175. El lunes (factor 0.90 de una suma de 6.10) se planifican 5 175 × 0.90 / 6.10 ≈ 764 panes.</p><p><b>Error del pronóstico (MAPE).</b> Se prueba el método con el propio historial: para cada semana se pronostica con las n anteriores y se compara con lo que pasó.</p><div class="eq">MAPE = promedio de |real − pronóstico| ÷ real × 100</div><p>Ejemplo con promedio de 2 semanas: historial 100, 110, 90, 105. Para la semana 3 se pronostica (100+110)/2 = 105 y fue 90: error 15/90 = 16.7 %. Para la semana 4 se pronostica (110+90)/2 = 100 y fue 105: error 5/105 = 4.8 %. MAPE = (16.7 + 4.8)/2 = 10.7 %. En el simulador se calcula por producto y se promedia entre productos.</p><p>Un MAPE de 5 % significa que el pronóstico se equivoca en promedio 5 % de las unidades. Más semanas en el promedio dan un pronóstico más estable pero más lento para reaccionar a cambios.</p><p><b>Semanas de historial.</b> Las elige el usuario. Deben ser más que las semanas del promedio móvil para poder medir el error: con 8 semanas de historial y promedio de 4 hay 4 semanas para evaluar el método. Se recomiendan entre 8 y 12.</p><p><b>Ajuste del plan.</b> Porcentaje que se suma (o resta) al pronóstico, como margen de seguridad. Un ajuste de +5 % planifica 5 % más unidades que el pronóstico; uno de −5 %, menos. Sirve para ver cuánta energía cuesta producir con margen.</p><p><b>Fechas.</b> La semana planificada empieza el lunes elegido; el historial son las semanas anteriores. Cada día del plan muestra su fecha.</p><p><b>Datos que puede ingresar:</b> la demanda real de cada producto y día (en la tabla o con “Agregar o editar demanda real”), el número de semanas, el ajuste del plan y la semilla. Cada semana se puede guardar en la base de datos con sus resultados de energía.</p>`,
+  m7:`<p>Con el plan se calcula la <b>energía planificada</b>: la que se gasta produciendo lo pronosticado. Con la demanda real se calcula la <b>energía necesaria</b>: la que se habría gastado produciendo exactamente lo que se vendió.</p><div class="eq">diferencia (%) = (energía planificada − energía necesaria) ÷ energía necesaria × 100</div><p>Si es positiva, se gastó energía en producir de más (sobreproducción). Si es negativa, el plan se quedó corto y hacía falta más energía. Así se conecta el error del pronóstico con el consumo eléctrico.</p>`,
+  m8:`<p>Cada parámetro de máquina lleva una etiqueta de origen. Los marcados <span class="q E">E</span> son estimaciones nuestras: en la práctica, son datos que <b>faltan</b>. El porcentaje de datos faltantes no se elige, se calcula:</p><div class="eq">% de datos faltantes = parámetros estimados (E) ÷ parámetros totales × 100</div><p>En las <b>corridas parciales</b> esos datos se ocultan y el simulador los reemplaza con valores típicos por tipo de máquina (por ejemplo, la potencia se calcula con los HP de la placa si existen). Se compara con la corrida completa de la misma semana:</p><div class="eq">error por datos faltantes = (energía parcial − energía completa) ÷ energía completa × 100</div><p>Si usted escribe datos reales de sus máquinas en la pestaña Planta, se marcan <span class="q U">U</span> y el porcentaje baja.</p>`,
+  m9:`<p>Cada corrida simula una semana completa: historial → pronóstico → plan → demanda real → energía planificada y necesaria. Cada corrida usa su propia semilla (semilla del lote + número de corrida), por eso cada semana tiene una demanda distinta. La corrida parcial n.º k usa la misma semana que la completa n.º k; solo cambian los datos de las máquinas. Al cambiar la semilla o el número de corridas se generan corridas nuevas; con la misma semilla se repiten exactamente. Se recomiendan 50 corridas completas y 50 parciales por escenario. La <b>semilla</b> hace que los resultados se puedan repetir: con la misma semilla se obtienen los mismos números.</p><p>Resultados para el informe: energía semanal planificada y necesaria (media y desviación), diferencia porcentual, error del pronóstico, energía por unidad, energía por máquina, cuello de botella y error por datos faltantes. Todo se puede copiar en CSV.</p>`,
+  m11:`<p>Para el informe se comparan dos versiones de cada industria con la misma demanda:</p><ul><li><b>Versión teórica (base):</b> máquinas, procesos y tiempos tomados de fichas técnicas, literatura y estimaciones documentadas, sin cambios de operación.</li><li><b>Versión mejorada (propuesta):</b> la base más las mejoras propuestas (horarios productivos, orden de las familias, reglas de apagado, control de equipos de apoyo, mantenimiento del aire comprimido). Las mejoras se pueden editar y los cambios se detectan solos.</li></ul><div class="eq">ahorro (%) = (energía base − energía mejorada) ÷ energía base × 100</div><p>El ahorro se calcula en cada par de semanas con la misma semilla y se reporta su media y desviación estándar. Cada industria trabaja con un máximo de 3 productos para que cada ruta por las máquinas sea clara.</p>`,
+  m10:`<p>Etiquetas: <span class="q F">F</span> fabricante · <span class="q D">D</span> distribuidor o terceros · <span class="q L">L</span> literatura técnica · <span class="q E">E</span> estimación · <span class="q U">U</span> dato del usuario. Los tiempos de proceso con <span class="q L">L</span> vienen de publicaciones de panificación y de minutos estándar de confección; los de carpintería se basan en medidas estándar de madera y muebles y en el avance de la regruesadora. La demanda es simulada (no son ventas reales) y se puede modificar. El modelo no incluye iluminación, aire acondicionado ni factor de potencia.</p><p>Referencias de procesos:</p><ol>${Object.values(FUENTES_PROC).map(f=>`<li><a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.t)}</a></li>`).join("")}</ol>`};
+  $("#metodo").innerHTML=`<div class="row between"><h2>Metodología</h2><button class="btn pri" id="mtAdd">Agregar nota</button></div>`+MSEC.map(([k,t])=>`<div class="card"><h3>${t}</h3>${T[k]}${nota(k)}</div>`).join("");
+  $("#mtAdd").onclick=()=>formNota(null);
+}
+function formNota(i){ const n=i==null?{sec:"m1",titulo:"",texto:"",fuente:""}:S.notas.metodo[i];
+  formulario(i==null?"Agregar nota a la metodología":"Editar nota",[{k:"sec",l:"Apartado",tipo:"sel",op:MSEC,v:n.sec,full:true},{k:"titulo",l:"Título",v:n.titulo,req:true,full:true},{k:"texto",l:"Texto",tipo:"area",v:n.texto,req:true},{k:"fuente",l:"Fuente (opcional)",v:n.fuente,full:true}],
+  o=>{ if(i==null) S.notas.metodo.push(o); else S.notas.metodo[i]=o; }); }
+$("#metodo").addEventListener("click",e=>{ const b=e.target.closest("[data-me],[data-md]"); if(!b) return; if(b.dataset.me) return formNota(+b.dataset.me); S.notas.metodo.splice(+b.dataset.md,1); save(); renderMetodo(); });
+
+/* ── 9 Base vs. mejorado ── */
+const LBLP={P:"potencia nominal",fc:"fracción al producir",esp:"potencia en espera",k:"pico de arranque",t:"duración del arranque",precal:"precalentamiento (min)",apagar:"apagar tras (min)",hIni:"inicio del horario productivo (h)",hFin:"fin del horario productivo (h)",regla:"regla de encendido",sigueCarga:"acompaña solo mientras se produce",ciclo:"ciclo",periodo:"periodo (min)",sigue:"acompaña a"};
+const fv=v=>v===true?"sí":v===false||v==null?"no":Array.isArray(v)?v.map(nomM).join(", "):typeof v==="number"?nf(v,v%1?2:0):String(v);
+function cambios(e){ const out=[], B=S.V[e].base, Mj=S.V[e].mejora;
+  for(const im of Mj.planta){ const ib=B.planta.find(x=>x.id===im.id); if(!ib){ out.push(`Se agregó ${nomM(im.id)}`); continue; }
+    if(ib.qty!==im.qty) out.push(`${nomM(im.id)}: cantidad ${ib.qty} → ${im.qty}`);
+    for(const k of new Set([...Object.keys(ib.sim),...Object.keys(im.sim)])){ if(JSON.stringify(ib.sim[k])!==JSON.stringify(im.sim[k])) out.push(`${nomM(im.id)}: ${LBLP[k]||k} ${fv(ib.sim[k])} → ${fv(im.sim[k])}`); } }
+  const ob=B.proc.ops.map(o=>o.nombre+(o.maq?" ("+nomM(o.maq)+")":"")).join(" → "), om=Mj.proc.ops.map(o=>o.nombre+(o.maq?" ("+nomM(o.maq)+")":"")).join(" → ");
+  if(ob!==om) out.push(`Diagrama de procesos modificado: ${om}`);
+  const fo=x=>x.proc.familias.slice().sort((a,b)=>a.orden-b.orden).map((f,i)=>(i+1)+". "+f.nombre).join(", ");
+  if(fo(B)!==fo(Mj)) out.push(`Orden de familias. Antes: ${fo(B)}. Ahora: ${fo(Mj)}`);
+  for(const fm of Mj.proc.familias){ const fb=B.proc.familias.find(x=>x.id===fm.id); if(fb&&fb.cambio!==fm.cambio) out.push(`${fm.nombre}: cambio de línea ${fb.cambio} → ${fm.cambio} min`); if(!fb) out.push(`Familia nueva: ${fm.nombre}`); }
+  for(const pm of Mj.proc.productos){ const pb=B.proc.productos.find(x=>x.id===pm.id); if(!pb){ out.push(`Producto nuevo: ${pm.nombre}`); continue; }
+    if(pb.lote!==pm.lote) out.push(`${pm.nombre}: lote ${pb.lote} → ${pm.lote}`); if(pb.dem!==pm.dem) out.push(`${pm.nombre}: demanda base ${pb.dem} → ${pm.dem}`);
+    for(const op of Mj.proc.ops){ const a=+pb.t[op.id]||0, b=+pm.t[op.id]||0; if(a!==b) out.push(`${pm.nombre}: ${op.nombre} ${nf(a,2)} → ${nf(b,2)} min`); } }
+  for(const pb of B.proc.productos) if(!Mj.proc.productos.find(x=>x.id===pb.id)) out.push(`Producto eliminado: ${pb.nombre}`);
+  return out; }
+function renderComp(){
+  const e=S.esc, notas=S.notas.mejoras[e]||[];
+  $("#mjList").innerHTML=`<ol>${MEJORAS[e].map(m=>`<li><b>${esc(m.titulo)}</b><br><span class="note">${esc(m.detalle)}</span></li>`).join("")}</ol>`+(notas.length?`<h4>Notas agregadas por el usuario</h4>`+notas.map((n,i)=>`<div class="card" style="background:var(--accbg);margin-top:6px"><b>${esc(n.titulo)}</b> <span class="q U">U</span><p class="note">${esc(n.texto)}</p><button class="btn sm" data-mje="${i}">Editar</button> <button class="btn sm" data-mjd="${i}">Eliminar</button></div>`).join(""):"");
+  const c=cambios(e); $("#mjDiff").innerHTML=c.length?`<ul>${c.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<p class="note">La versión mejorada es igual a la base.</p>`;
+  const hechos=Object.keys(COMP); if(!hechos.length){ $("#cRes").innerHTML=`<p class="note">Ejecute la comparación para ver resultados.</p>`; return; }
+  const k=COMP[e]?e:hechos[0], X=COMP[k], rs=resC(k);
+  const fila=y=>`<td class="n">${f0(y.b.kP.mean)}</td><td class="n">${f0(y.m.kP.mean)}</td><td class="n">${f0(y.b.kP.mean-y.m.kP.mean)}</td><td class="n"><b>${nf(y.ah.mean,1)} %</b> <span class="note">± ${nf(y.ah.sd,1)}</span></td><td class="n">${nf(y.b.ku.mean,3)} → ${nf(y.m.ku.mean,3)}</td><td class="n">${f0(y.b.hE.mean)} → ${f0(y.m.hE.mean)}</td><td class="n">${nf(y.b.ut*100,0)} → ${nf(y.m.ut*100,0)} %</td><td class="n">${nf(y.b.pk.mean)} → ${nf(y.m.pk.mean)}</td><td class="n">Q ${f0((y.b.kP.mean-y.m.kP.mean)*S.tarifa*52)}</td>`;
+  const maq=Object.keys(X.rb.runs[0].porMaqT).map(id=>{ const B=prom(X.rb,id), M=prom(X.rm,id); return {id,B,M}; }).sort((a,b)=>b.B.kwh-a.B.kwh);
+  $("#cRes").innerHTML=`<h2>Resultados · ${esc(ESCENARIOS[k].nombre)} <span class="note">(${rs.n} semanas emparejadas, semilla ${X.cfg.seed}, tarifa Q ${nf(S.tarifa,2)}/kWh)</span></h2>
+  <div class="kpis">${[[f0(rs.b.kP.mean)+" kWh","Energía semanal, versión teórica"],[f0(rs.m.kP.mean)+" kWh","Energía semanal, versión mejorada"],[nf(rs.ah.mean,1)+" %","Ahorro medio de energía ("+f0(rs.b.kP.mean-rs.m.kP.mean)+" kWh/semana)"],["Q "+f0((rs.b.kP.mean-rs.m.kP.mean)*S.tarifa)+" / Q "+f0((rs.b.kP.mean-rs.m.kP.mean)*S.tarifa*52),"Ahorro por semana / por año (52 semanas)"],[nf(rs.b.ku.mean,3)+" → "+nf(rs.m.ku.mean,3),"kWh por unidad producida"],[nf(rs.b.ut*100,0)+" → "+nf(rs.m.ut*100,0)+" %","Utilización (h produciendo ÷ h encendidas)"]].map(([b,s])=>`<div class="card kpi"><b>${b}</b><span>${s}</span></div>`).join("")}</div>
+  <div class="card"><h3>Resumen por escenario</h3><div class="scroll"><table><thead><tr><th>Escenario</th><th class="n">kWh/sem. base</th><th class="n">kWh/sem. mejorado</th><th class="n">Ahorro kWh</th><th class="n">Ahorro (media ± DE)</th><th class="n">kWh por unidad</th><th class="n">h encendidas</th><th class="n">Utilización</th><th class="n">Pico kW</th><th class="n">Ahorro anual</th></tr></thead><tbody>${hechos.map(h=>`<tr><td>${esc(ESCENARIOS[h].nombre)}</td>${fila(resC(h))}</tr>`).join("")}</tbody></table></div>
+  <p class="note">Ahorro = (energía base − energía mejorada) ÷ energía base, calculado en cada par de semanas. Prueba de robustez (corridas parciales): se reemplazan los datos estimados de la versión base por valores típicos y se aplican encima los mismos cambios de la versión mejorada. Ahorro con datos reemplazados: ${rs.ahP.n?nf(rs.ahP.mean,1)+" % (DE "+nf(rs.ahP.sd,1)+")":"— (ejecute corridas parciales)"}. Cambio de la energía base por los datos reemplazados: ${rs.b.err.n?nf(rs.b.err.mean,1)+" %":"—"}.</p></div>
+  <div class="grid2"><div class="card"><h3>Energía por máquina (kWh/semana)</h3><div class="legend"><span><i style="background:var(--s1)"></i>Base</span><span><i style="background:var(--s2)"></i>Mejorado</span></div><div class="bars">${barras(maq.map(x=>[nomM(x.id),x.B.kwh,x.M.kwh]),"kWh")}</div></div>
+  <div class="card"><h3>Ahorro por semana simulada</h3><div class="fig sm" id="cHi"></div></div></div>
+  <div class="card"><h3>Tiempos de utilización por máquina (promedio semanal)</h3><div class="scroll"><table><thead><tr><th>Máquina</th><th class="n">kWh base</th><th class="n">kWh mejorado</th><th class="n">Cambio</th><th class="n">h encendida (base → mejorada)</th><th class="n">h produciendo</th><th class="n">h en espera</th><th class="n">h precalentando</th><th class="n">Utilización</th><th class="n">Arranques</th></tr></thead><tbody>${maq.map(({id,B,M})=>`<tr><td>${esc(nomM(id))}</td><td class="n">${nf(B.kwh)}</td><td class="n">${nf(M.kwh)}</td><td class="n">${B.kwh?((M.kwh-B.kwh)/B.kwh*100>=0?"+":"")+nf((M.kwh-B.kwh)/B.kwh*100,1)+" %":"—"}</td><td class="n">${nf(B.enc)} → ${nf(M.enc)}</td><td class="n">${nf(B.car)} → ${nf(M.car)}</td><td class="n">${nf(B.esp)} → ${nf(M.esp)}</td><td class="n">${nf(B.pre)} → ${nf(M.pre)}</td><td class="n">${B.enc?nf(B.car/B.enc*100,0):"—"} → ${M.enc?nf(M.car/M.enc*100,0):"—"} %</td><td class="n">${f0(B.arr)} → ${f0(M.arr)}</td></tr>`).join("")}</tbody></table></div></div>
+  <div class="card"><div class="row between"><h3>Corridas emparejadas</h3><div class="row"><button class="btn sm" id="cCp1">Copiar CSV (escenario)</button><button class="btn sm" id="cCp2">Copiar CSV (todos)</button><button class="btn sm" id="cCp3">Copiar CSV por máquina (todos)</button></div></div>
+  <div class="scroll" style="max-height:380px;overflow:auto"><table><thead><tr><th class="n">Semana</th><th class="n">Unid. plan</th><th class="n">kWh base</th><th class="n">kWh mejorado</th><th class="n">Ahorro</th><th class="n">kWh/unid. base</th><th class="n">kWh/unid. mejorado</th><th class="n">Pico base</th><th class="n">Pico mejorado</th></tr></thead><tbody>${rs.pares.map(([b,m])=>`<tr><td class="n">${b.n}</td><td class="n">${f0(b.uPlan)}</td><td class="n">${nf(b.kwhPlan)}</td><td class="n">${nf(m.kwhPlan)}</td><td class="n">${nf((b.kwhPlan-m.kwhPlan)/b.kwhPlan*100,1)} %</td><td class="n">${nf(b.kwhUnid,3)}</td><td class="n">${nf(m.kwhUnid,3)}</td><td class="n">${nf(b.pico)}</td><td class="n">${nf(m.pico)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  const av=rs.pares.map(([b,m])=>(b.kwhPlan-m.kwhPlan)/b.kwhPlan*100); histChart($("#cHi"),av,"var(--acc)",Math.floor(Math.min(...av)),Math.ceil(Math.max(...av))+0.001,"n.º de semanas");
+  $("#cCp1").onclick=()=>copiar(csvComp([k]),$("#cCp1")); $("#cCp2").onclick=()=>copiar(csvComp(hechos),$("#cCp2")); $("#cCp3").onclick=()=>copiar(csvCompMaq(hechos),$("#cCp3"));
+}
+function prom(L,id){ const C=L.runs.filter(r=>r.tipo==="Completa"), n=C.length||1, o={kwh:0,enc:0,car:0,esp:0,pre:0,arr:0};
+  for(const r of C){ const x=r.porMaqT[id]; if(!x) continue; o.kwh+=x.kwh/n; o.enc+=x.minEnc/60/n; o.car+=x.minCarga/60/n; o.esp+=x.minEspera/60/n; o.pre+=x.minPrecal/60/n; o.arr+=x.arranques/n; } return o; }
+function resC(k){ const X=COMP[k]; const Cb=X.rb.runs.filter(r=>r.tipo==="Completa"), Cm=X.rm.runs.filter(r=>r.tipo==="Completa"), Pb=X.rb.runs.filter(r=>r.tipo==="Parcial"), Pm=X.rm.runs.filter(r=>r.tipo==="Parcial");
+  const est=C=>({kP:estad(C.map(r=>r.kwhPlan)),ku:estad(C.map(r=>r.kwhUnid)),hE:estad(C.map(r=>r.hEnc)),pk:estad(C.map(r=>r.pico)),ut:C.reduce((a,r)=>a+r.hProd,0)/Math.max(1e-9,C.reduce((a,r)=>a+r.hEnc,0))});
+  const pares=Cb.map((b,i)=>[b,Cm[i]]); const b=est(Cb), m=est(Cm); b.err=estad(Pb.map(r=>Math.abs(r.errPct))); m.err=estad(Pm.map(r=>Math.abs(r.errPct)));
+  const parP=Pb.map((x,i)=>[x,Pm[i]]).filter(([x,y])=>x&&y);
+  return {b,m,pares,n:pares.length,ah:estad(pares.map(([x,y])=>(x.kwhPlan-y.kwhPlan)/x.kwhPlan*100)),ahP:estad(parP.map(([x,y])=>(x.kwhPlan-y.kwhPlan)/x.kwhPlan*100))}; }
+function csvComp(es){ return toCSV([["escenario","semana","semilla","unidades_plan","unidades_real","kWh_base","kWh_mejorado","ahorro_kWh","ahorro_pct","kWh_unidad_base","kWh_unidad_mejorado","pico_base_kW","pico_mejorado_kW","h_encendidas_base","h_encendidas_mejorado","h_produciendo_base","h_produciendo_mejorado","costo_base_Q","costo_mejorado_Q"],
+  ...es.flatMap(e=>resC(e).pares.map(([b,m])=>[ESCENARIOS[e].nombre,b.n,b.seed,b.uPlan,b.uReal,b.kwhPlan.toFixed(2),m.kwhPlan.toFixed(2),(b.kwhPlan-m.kwhPlan).toFixed(2),((b.kwhPlan-m.kwhPlan)/b.kwhPlan*100).toFixed(2),b.kwhUnid.toFixed(4),m.kwhUnid.toFixed(4),b.pico.toFixed(2),m.pico.toFixed(2),b.hEnc.toFixed(2),m.hEnc.toFixed(2),b.hProd.toFixed(2),m.hProd.toFixed(2),(b.kwhPlan*S.tarifa).toFixed(2),(m.kwhPlan*S.tarifa).toFixed(2)]))]); }
+function csvCompMaq(es){ const rows=[["escenario","maquina","codigo","kWh_base","kWh_mejorado","cambio_pct","h_encendida_base","h_encendida_mejorado","h_produciendo_base","h_produciendo_mejorado","h_espera_base","h_espera_mejorado","h_precal_base","h_precal_mejorado","arranques_base","arranques_mejorado"]];
+  for(const e of es){ const X=COMP[e]; for(const id of Object.keys(X.rb.runs[0].porMaqT)){ const B=prom(X.rb,id), M=prom(X.rm,id); rows.push([ESCENARIOS[e].nombre,nomM(id),id,B.kwh.toFixed(2),M.kwh.toFixed(2),B.kwh?((M.kwh-B.kwh)/B.kwh*100).toFixed(2):"",B.enc.toFixed(2),M.enc.toFixed(2),B.car.toFixed(2),M.car.toFixed(2),B.esp.toFixed(2),M.esp.toFixed(2),B.pre.toFixed(2),M.pre.toFixed(2),B.arr.toFixed(1),M.arr.toFixed(1)]); } } return toCSV(rows); }
+function comparar(e){ const pn=S.pron[e]; const c={nComp:Math.max(1,+$("#cC").value|0),nPar:Math.max(0,+$("#cP").value|0),seed:+$("#cS").value|0,modo:"real",tarifa:S.tarifa,H:pn.H,n:pn.n,ajuste:(pn.ajuste||0)/100};
+  COMP[e]={rb:ejecutarLote2(e,PC(e,"base"),plantaEng(e,"base"),c,ctx),rm:ejecutarLote2(e,PC(e,"mejora"),plantaEng(e,"mejora"),Object.assign({},c,{ref:plantaEng(e,"base")}),ctx),cfg:c}; }
+$("#cRun").onclick=()=>{ comparar(S.esc); renderComp(); };
+$("#cRun3").onclick=()=>{ for(const e of ESCS) comparar(e); renderComp(); };
+$("#mjReset").onclick=()=>confirmar("Restablecer la versión mejorada",`Se descartarán sus cambios en la versión mejorada de ${esc(ESCENARIOS[S.esc].nombre)} y se volverán a aplicar las mejoras propuestas sobre la versión base actual.`,"Restablecer",()=>{ const v=clone(S.V[S.esc].base); for(const m of MEJORAS[S.esc]) m.aplicar(v); S.V[S.esc].mejora=v; delete COMP[S.esc]; save(); renderTodo(); });
+$("#mjCopy").onclick=()=>confirmar("Copiar la base",`La versión mejorada de ${esc(ESCENARIOS[S.esc].nombre)} quedará igual a la base, sin mejoras. Úselo para diseñar sus propias mejoras desde cero.`,"Copiar",()=>{ S.V[S.esc].mejora=clone(S.V[S.esc].base); delete COMP[S.esc]; save(); renderTodo(); });
+function formMj(i){ const l=S.notas.mejoras[S.esc]; const n=i==null?{titulo:"",texto:""}:l[i];
+  formulario(i==null?"Agregar nota de mejora":"Editar nota de mejora",[{k:"titulo",l:"Mejora",v:n.titulo,req:true,full:true},{k:"texto",l:"Descripción y justificación",tipo:"area",v:n.texto,req:true}],o=>{ if(i==null) l.push(o); else l[i]=o; },"Describa la mejora; el cambio en sí se hace en la versión mejorada (Planta, Diagrama o Productos) y aparece en “Cambios detectados”."); }
+$("#mjAdd").onclick=()=>formMj(null);
+$("#mjList").addEventListener("click",e=>{ const b=e.target.closest("[data-mje],[data-mjd]"); if(!b) return; if(b.dataset.mje) return formMj(+b.dataset.mje); S.notas.mejoras[S.esc].splice(+b.dataset.mjd,1); save(); renderComp(); });
+
+/* ── Pie de cada pestaña: conteo de datos estimados ── */
+const pct=(a,b)=>b?nf(a/b*100,1)+" %":"—";
+function conteos(){ const pr=PR(), pn=PN(); const m=datosFaltantes(plantaEng());
+  let pt=0,pe=0; for(const p of pr.productos) for(const op of pr.ops){ if((+p.t[op.id]||0)<=0) continue; pt++; if(((p.qt||{})[op.id]||"E")==="E") pe++; }
+  let rt=0,ri=0; for(const p of pr.productos){ rt+=pr.dias.length; ri+=(pn.real[p.id]||[]).filter(v=>v!==""&&v!=null).length; }
+  let ft=0,fe=0,fu=0; for(const mm of MAQ2.filter(x=>x.esc===S.esc)) for(const s of ["elec","oper","prod"]) for(const r of mm[s]) if(r[2]&&r[2]!=="—"){ ft++; if(r[2]==="E") fe++; }
+  for(const id in S.notas.fichas) if(byId[id]&&byId[id].esc===S.esc) fu+=S.notas.fichas[id].length;
+  return {m,pt,pe,rt,ri,ft,fe,fu}; }
+function renderPies(){ const c=conteos();
+  const L={maq:`<span><b>Parámetros de máquina estimados:</b> ${c.m.est} de ${c.m.tot} (${pct(c.m.est,c.m.tot)}). Solo cuentan las máquinas instaladas; este es el porcentaje que usa la simulación por lotes.</span>`,
+    proc:`<span><b>Tiempos de proceso estimados:</b> ${c.pe} de ${c.pt} (${pct(c.pe,c.pt)}), contando solo las operaciones por las que pasa cada producto.</span>`,
+    glob:`<span><b>Total del modelo sin duplicar:</b> ${c.m.est+c.pe} de ${c.m.tot+c.pt} datos estimados (${pct(c.m.est+c.pe,c.m.tot+c.pt)}). Las fichas técnicas no se suman porque documentan los mismos parámetros de la pestaña Planta.</span>`,
+    dem:`<span><b>Demanda real ingresada:</b> ${c.ri} de ${c.rt} celdas de la semana; el resto es simulada.</span>`,
+    fich:`<span><b>Datos de las fichas marcados como estimados:</b> ${c.fe} de ${c.ft} (${pct(c.fe,c.ft)}). Datos agregados por el usuario: ${c.fu}.</span>`};
+  const T={comparacion:["glob"],planta:["maq","glob"],diagrama:["proc","glob"],productos:["proc","glob"],pronostico:["dem","maq","proc","glob"],manual:["glob"],lotes:["maq","glob"],fichas:["fich","glob"],metodo:["maq","proc","glob"]};
+  document.querySelectorAll("[data-pie]").forEach(el=>{ el.innerHTML=(T[el.dataset.pie]||["glob"]).map(k=>L[k]).join(""); }); }
+
+/* ── Navegación ── */
+const VISTAS=["planta","diagrama","productos","pronostico","manual","lotes","fichas","metodo","comparacion"];
+function route(){ const h=(location.hash||"#planta").slice(1); const v=VISTAS.includes(h)?h:"planta";
+  document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
+  document.querySelectorAll("#tabs a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));
+  if(v==="manual") mDraw(); if(v==="lotes") renderLotes(); if(v==="pronostico") renderPron(); if(v==="comparacion") renderComp(); }
+addEventListener("hashchange",route);
+function renderTodo(){ invalidar(); renderPies(); renderTop(); renderComp(); renderPlanta(); renderDiagrama(); renderProductos(); renderPron(); renderFichas(); renderMetodo(); renderDF(); if(LOTE[S.esc]) renderLotes(); mBuild(); }
+renderTodo(); route(); requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
